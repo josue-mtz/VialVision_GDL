@@ -13,3 +13,4 @@ folium>=0.15
 pyserial>=3.5
 onnx>=1.15
 onnxruntime>=1.17
+tabulate>=0.9

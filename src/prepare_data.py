@@ -1,136 +1,241 @@
 """
-Convierte IRD-Dataset (formato VOC) a la estructura estándar:
+Prepara IRD-Dataset -> data/processed/{images,masks}/{train,val,test}  + splits.csv
 
-  data/processed/
-  ├── images/{train,val,test}/
-  └── masks/{train,val,test}/
+Qué resuelve respecto a la versión anterior:
+  1. Usa el manifiesto oficial (data/ird_manifest.csv) como fuente de verdad:
+     ya trae source, has_mask, lat, lon. Ya no dependes de adivinar nombres.
+  2. Tolera imágenes renombradas con prefijo (dashcam_, drone_, mobile_).
+  3. Convierte TODAS las máscaras a PNG indexado (0..5) usando labelmap.txt,
+     sea que vengan en modo P (paleta) o RGB. Así dataset.py ya no puede
+     leer valores de color por error.
+  4. Split SIN fuga: se agrupan las imágenes por celda geográfica (~200 m) y
+     se asignan grupos completos a train/val/test. Dos fotos de la misma
+     calle/tramo nunca quedan en splits distintos.
+  5. Imágenes de fondo (sin máscara) -> máscara en ceros del tamaño real.
 
-Corre DESDE COLAB (los datos viven en Drive).
+IDs de clase del proyecto (los de src/dataset.py):
+  0 background | 1 grieta_longitudinal | 2 grieta_transversal
+  3 piel_cocodrilo | 4 bache | 5 reductor
 
-Uso típico:
-  !python src/prepare_data.py \
-      --images /content/drive/MyDrive/ird_dataset/images \
-      --masks  /content/drive/MyDrive/ird_dataset/masks/SegmentationClass \
-      --dst    /content/drive/MyDrive/VialVision/data/processed \
-      --val 0.15 --test 0.15 --seed 42
+Uso (en Colab):
+  python src/prepare_data.py \
+      --images-root /content/drive/MyDrive/ird_dataset \
+      --masks /content/drive/MyDrive/ird_dataset/masks/SegmentationClass \
+      --dst /content/processed
 """
 import argparse
 import random
+import re
 import shutil
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
+import numpy as np
+import pandas as pd
+from PIL import Image
+
 VALID_EXT = {".jpg", ".jpeg", ".png", ".bmp"}
+PREFIXES = ("dashcam_", "drone_", "mobile_")
+CELL_DEG = 0.002  # ~200 m en Bagdad
 
 
-def collect_pairs(images_dir: Path, masks_dir: Path, include_bg: bool):
-    """
-    Empareja imagen ↔ máscara por 'stem' case-insensitive.
-    Si include_bg=True, imágenes sin máscara se incluyen como fondo total.
-    """
-    images = [p for p in sorted(images_dir.iterdir())
-              if p.suffix.lower() in VALID_EXT]
-    # ⬇️ clave: índice en minúsculas
-    mask_index = {p.stem.lower(): p for p in masks_dir.iterdir()
-                  if p.suffix.lower() in VALID_EXT}
+# ---------------------------------------------------------------- labelmap
+def name_to_project_id(name: str) -> int:
+    n = name.lower()
+    if "background" in n or n in {"_background_", "bg"}:
+        return 0
+    if "longitudinal" in n or n.startswith("d00"):
+        return 1
+    if "transverse" in n or n.startswith("d10"):
+        return 2
+    if "alligator" in n or "cocodrilo" in n or n.startswith("d20"):
+        return 3
+    if "pothole" in n or "bache" in n or n.startswith("d40"):
+        return 4
+    if "speed" in n or "bump" in n or "reductor" in n or "tope" in n:
+        return 5
+    raise ValueError(f"Clase desconocida en labelmap: {name!r}")
 
-    pairs, missing = [], []
-    for img in images:
-        key = img.stem.lower()
-        if key in mask_index:
-            pairs.append((img, mask_index[key]))
+
+def parse_labelmap(path: Path):
+    """labelmap.txt (formato CVAT/VOC): `nombre:R,G,B::`  -> lista en orden."""
+    entries = []
+    for line in Path(path).read_text(encoding="utf-8", errors="ignore").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        name, rgb = line.split(":")[:2]
+        r, g, b = (int(x) for x in rgb.split(","))
+        entries.append((name.strip(), (r, g, b)))
+    return entries
+
+
+class MaskConverter:
+    """Convierte una máscara VOC a ids del proyecto (uint8, 0..5)."""
+
+    def __init__(self, labelmap_path):
+        self.entries = parse_labelmap(labelmap_path) if labelmap_path else None
+        self.unknown = Counter()
+        if self.entries:
+            print("labelmap ->", [(i, n, name_to_project_id(n))
+                                  for i, (n, _) in enumerate(self.entries)])
+            self.idx_lut = np.zeros(256, dtype=np.uint8)  # índice de paleta -> id
+            for i, (n, _) in enumerate(self.entries):
+                self.idx_lut[i] = name_to_project_id(n)
+            self.rgb_map = {rgb: name_to_project_id(n) for n, rgb in self.entries}
         else:
-            missing.append(img)
-            if include_bg:
-                pairs.append((img, None))
+            print("[AVISO] sin labelmap: asumo que la máscara YA trae ids 0..5")
 
-    print(f"Imágenes totales:      {len(images)}")
-    print(f"Con máscara:           {len(pairs) - len(missing)}")
-    print(f"Sin máscara (bg):      {len(missing)}  "
-          f"{'(incluidas)' if include_bg else '(excluidas)'}")
-    if missing:
-        print(f"  Ejemplos sin máscara: {[m.name for m in missing[:3]]}")
-    return pairs
+    def __call__(self, path: Path) -> np.ndarray:
+        im = Image.open(path)
+        if im.mode == "P":                       # paleta: usar ÍNDICES, no colores
+            arr = np.array(im)
+            if self.entries:
+                bad = arr[arr >= len(self.entries)]
+                for v in np.unique(bad):
+                    self.unknown[int(v)] += int((bad == v).sum())
+                return self.idx_lut[arr]
+            return arr.astype(np.uint8)
+        if im.mode in ("RGB", "RGBA"):
+            if not self.entries:
+                raise SystemExit("Máscaras RGB: necesito --labelmap para decodificar.")
+            rgb = np.array(im.convert("RGB"))
+            out = np.zeros(rgb.shape[:2], dtype=np.uint8)
+            seen = np.zeros(rgb.shape[:2], dtype=bool)
+            for color, pid in self.rgb_map.items():
+                m = (rgb == color).all(-1)
+                out[m] = pid
+                seen |= m
+            if (~seen).any():
+                self.unknown[-1] += int((~seen).sum())
+            return out
+        return np.array(im.convert("L"), dtype=np.uint8)  # L: ya son ids
 
 
-def split_by_source(pairs, val_ratio, test_ratio, seed):
-    """
-    Agrupa por prefijo (normalizado a minúsculas) y corta secuencialmente.
-    """
-    groups = defaultdict(list)
-    for img, mask in pairs:
-        source = img.stem.split("_")[0].lower()  # ⬅️ normalizar
-        groups[source].append((img, mask))
+# ---------------------------------------------------------------- matching
+def norm_key(stem: str, valid_keys) -> str:
+    k = stem.lower()
+    if k in valid_keys:
+        return k
+    for p in PREFIXES:
+        if k.startswith(p) and k[len(p):] in valid_keys:
+            return k[len(p):]
+    return k
 
-    train, val, test = [], [], []
+
+def index_files(root: Path, valid_keys, recursive=True):
+    it = root.rglob("*") if recursive else root.iterdir()
+    idx = {}
+    for p in it:
+        if p.is_file() and p.suffix.lower() in VALID_EXT:
+            idx.setdefault(norm_key(p.stem, valid_keys), p)
+    return idx
+
+
+# ---------------------------------------------------------------- split
+def assign_groups(df, val_ratio, test_ratio, seed):
+    """Asigna cada grupo geográfico completo a un split, por fuente."""
     rng = random.Random(seed)
-    print(f"\nFuentes detectadas: {sorted(groups.keys())}")
-    for source in sorted(groups.keys()):
-        items = sorted(groups[source], key=lambda x: x[0].name)
-        n = len(items)
-        n_val = max(1, int(n * val_ratio))
-        n_test = max(1, int(n * test_ratio))
-        test_s = items[:n_test]
-        val_s = items[n_test:n_test + n_val]
-        train_s = items[n_test + n_val:]
-        rng.shuffle(train_s); rng.shuffle(val_s); rng.shuffle(test_s)
-        train += train_s; val += val_s; test += test_s
-        print(f"  {source:8s}: total={n:4d}  train={len(train_s):4d}  "
-              f"val={len(val_s):3d}  test={len(test_s):3d}")
-    return train, val, test
-
-
-def write_split(pairs, split, dst: Path, bg_png_shape=None):
-    img_dir = dst / "images" / split
-    mask_dir = dst / "masks" / split
-    img_dir.mkdir(parents=True, exist_ok=True)
-    mask_dir.mkdir(parents=True, exist_ok=True)
-
-    from PIL import Image
-    import numpy as np
-
-    for img, mask in pairs:
-        shutil.copy2(img, img_dir / img.name)
-        target_mask = mask_dir / (img.stem + ".png")
-        if mask is None:
-            # máscara de fondo total (todo ceros)
-            arr = np.zeros(bg_png_shape or (512, 512), dtype=np.uint8)
-            Image.fromarray(arr, mode="L").save(target_mask)
-        else:
-            shutil.copy2(mask, target_mask)
-    print(f"  {split}: {len(pairs)} pares → {img_dir}")
+    split_of = {}
+    for source, sub in df.groupby("source"):
+        sizes = sub.groupby("group").size().to_dict()
+        groups = sorted(sizes)
+        rng.shuffle(groups)
+        groups.sort(key=lambda g: -sizes[g])  # grandes primero -> mejor reparto
+        n = len(sub)
+        target = {"train": n * (1 - val_ratio - test_ratio),
+                  "val": n * val_ratio, "test": n * test_ratio}
+        have = {"train": 0, "val": 0, "test": 0}
+        for g in groups:
+            s = max(target, key=lambda k: (target[k] - have[k]) / target[k])
+            split_of[g] = s
+            have[s] += sizes[g]
+    return df["group"].map(split_of)
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--images", required=True)
-    ap.add_argument("--masks", required=True)
+    ap.add_argument("--images-root", required=True,
+                    help="Carpeta donde están (en cualquier subcarpeta) las imágenes")
+    ap.add_argument("--masks", required=True, help="Carpeta SegmentationClass")
+    ap.add_argument("--labelmap", default=None,
+                    help="labelmap.txt (default: <masks>/../labelmap.txt)")
+    ap.add_argument("--manifest", default=str(Path(__file__).resolve().parents[1]
+                                              / "data" / "ird_manifest.csv"))
     ap.add_argument("--dst", required=True)
     ap.add_argument("--val", type=float, default=0.15)
     ap.add_argument("--test", type=float, default=0.15)
     ap.add_argument("--seed", type=int, default=42)
-    ap.add_argument("--exclude-background", action="store_true",
-                    help="Si lo pasas, descarta imágenes sin máscara.")
-    args = ap.parse_args()
+    ap.add_argument("--cell", type=float, default=CELL_DEG)
+    ap.add_argument("--dry-run", action="store_true",
+                    help="Solo reporta emparejamiento y split; no copia nada")
+    a = ap.parse_args()
 
-    images_dir = Path(args.images)
-    masks_dir = Path(args.masks)
-    dst = Path(args.dst)
+    df = pd.read_csv(a.manifest, encoding="utf-8-sig")
+    df["key"] = df.image_name.str.rsplit(".", n=1).str[0].str.lower()
+    keys = set(df.key)
 
-    include_bg = not args.exclude_background
-    pairs = collect_pairs(images_dir, masks_dir, include_bg=include_bg)
-    if not pairs:
-        raise SystemExit("Sin pares válidos. Revisa rutas y nombres.")
+    img_idx = index_files(Path(a.images_root), keys)
+    msk_idx = index_files(Path(a.masks), keys, recursive=False)
+    df["img_path"] = df.key.map(img_idx)
+    df["msk_path"] = df.key.map(msk_idx)
 
-    train, val, test = split_by_source(pairs, args.val, args.test, args.seed)
-    print(f"\nTOTAL: train={len(train)}  val={len(val)}  test={len(test)}")
+    print("\n=== EMPAREJAMIENTO (manifiesto = 4352) ===")
+    print(df.groupby("source").agg(
+        en_manifiesto=("key", "count"),
+        imagen_encontrada=("img_path", lambda s: s.notna().sum()),
+        mascara_esperada=("has_mask", "sum"),
+        mascara_encontrada=("msk_path", lambda s: s.notna().sum())))
+    no_img = df[df.img_path.isna()]
+    no_msk = df[df.has_mask & df.msk_path.isna() & df.img_path.notna()]
+    print(f"Sin imagen en disco: {len(no_img)} "
+          f"{dict(Counter(no_img.source))}  ej: {no_img.image_name.head(3).tolist()}")
+    print(f"has_mask=True pero sin PNG: {len(no_msk)} ej: {no_msk.image_name.head(3).tolist()}")
 
-    # Tamaño por defecto para máscaras de fondo (ajústalo si cambias el resize)
-    bg_shape = (512, 512)
-    write_split(train, "train", dst, bg_png_shape=bg_shape)
-    write_split(val, "val", dst, bg_png_shape=bg_shape)
-    write_split(test, "test", dst, bg_png_shape=bg_shape)
-    print(f"\n✅ Listo en: {dst}")
+    # Solo trabajamos con lo que existe
+    df = df[df.img_path.notna()].copy()
+    df = df[~(df.has_mask & df.msk_path.isna())].copy()  # descarta inconsistentes
+    if df.empty:
+        raise SystemExit("Nada que procesar. Revisa --images-root / --masks.")
+
+    df["group"] = (df.source + "_"
+                   + (df.lat / a.cell).round().astype(int).astype(str) + "_"
+                   + (df.lon / a.cell).round().astype(int).astype(str))
+    df["split"] = assign_groups(df, a.val, a.test, a.seed)
+
+    # ---- verificación de fuga (a nivel de grupo geográfico)
+    spl_per_group = df.groupby("group").split.nunique()
+    assert (spl_per_group == 1).all(), "FUGA: un grupo geográfico cae en 2 splits"
+    print("\n=== SPLIT (por celda geográfica ~200 m, seed=%d) ===" % a.seed)
+    print(pd.crosstab(df.source, df.split, margins=True))
+    print(f"Grupos geográficos: {df.group.nunique()}  | grupos en >1 split: 0 ✅")
+
+    if a.dry_run:
+        return
+
+    labelmap = a.labelmap or str(Path(a.masks).parent / "labelmap.txt")
+    conv = MaskConverter(labelmap if Path(labelmap).exists() else None)
+
+    dst = Path(a.dst)
+    for s in ("train", "val", "test"):
+        (dst / "images" / s).mkdir(parents=True, exist_ok=True)
+        (dst / "masks" / s).mkdir(parents=True, exist_ok=True)
+
+    for r in df.itertuples():
+        stem = Path(r.image_name).stem                 # nombre ORIGINAL del manifiesto
+        shutil.copy2(r.img_path, dst / "images" / r.split / (stem + Path(r.img_path).suffix.lower()))
+        if r.has_mask:
+            m = conv(Path(r.msk_path))
+        else:
+            with Image.open(r.img_path) as im:
+                m = np.zeros((im.height, im.width), dtype=np.uint8)
+        Image.fromarray(m, mode="L").save(dst / "masks" / r.split / (stem + ".png"))
+
+    out = df[["image_name", "source", "has_mask", "lat", "lon", "group", "split"]]
+    out.to_csv(dst / "splits.csv", index=False)
+    if conv.unknown:
+        print(f"[AVISO] valores/colores no reconocidos en máscaras: {dict(conv.unknown)}")
+    print(f"\n✅ Listo en {dst}  (splits.csv incluido)")
 
 
 if __name__ == "__main__":

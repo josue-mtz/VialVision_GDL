@@ -1,0 +1,23 @@
+# Datos y modelos (pesados, NO se suben)
+data/raw/
+data/processed/
+*.zip
+*.pth
+*.pt
+*.onnx
+*.engine
+eval/runs/
+eval/runs/
+eval/*.html
+*.mp4
+
+# Python
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# VS Code
+.vscode/
+.DS_Store
