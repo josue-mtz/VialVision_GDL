@@ -124,7 +124,7 @@ def write_datasheet(path: Path, stats: pd.DataFrame, splits: pd.DataFrame, err, 
 - Fuente: Zenodo, DOI 10.5281/zenodo.21370736 (licencia: ver `data/raw/ird/LICENSE.txt`)
 - **Dominio real:** calles de Bagdad, Irak (no México). Fuentes: Dashcam, Drone, Mobile.
   Es una limitación de dominio conocida; se mide en Fase 3 con fotos de Guadalajara (OOD).
-- Imágenes usadas: {len(splits)} (manifiesto oficial: 4,352; con máscara: {int(splits.has_mask.sum())};
+- Imágenes usadas: {len(splits)} = {len(splits)/4352:.0%} del dataset (submuestreo estratificado por fuente y has_mask, seed=42, por limitaciones de tiempo/cómputo; manifiesto oficial: 4,352; con máscara: {int(splits.has_mask.sum())};
   sin máscara = fondo puro: {int((~splits.has_mask).sum())})
 - Clases (6, ids de máscara): {', '.join(f'{i}={c}' for i, c in enumerate(CLASSES))}
 - Anotaciones usadas: VOC `SegmentationClass`, convertidas a PNG indexado con `labelmap.txt`.

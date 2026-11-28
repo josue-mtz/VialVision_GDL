@@ -87,7 +87,9 @@ class MaskConverter:
             print("[AVISO] sin labelmap: asumo que la máscara YA trae ids 0..5")
 
     def __call__(self, path: Path) -> np.ndarray:
-        im = Image.open(path)
+        return self.convert_image(Image.open(path))
+
+    def convert_image(self, im: Image.Image) -> np.ndarray:
         if im.mode == "P":                       # paleta: usar ÍNDICES, no colores
             arr = np.array(im)
             if self.entries:
@@ -153,6 +155,50 @@ def assign_groups(df, val_ratio, test_ratio, seed):
     return df["group"].map(split_of)
 
 
+_CONV = None
+
+
+def _init_worker(labelmap):
+    global _CONV
+    _CONV = MaskConverter(labelmap) if labelmap else MaskConverter(None)
+
+
+def _process_one(job):
+    """Reduce imagen y máscara a max_side (mismo tamaño para ambas) y guarda.
+    Es reanudable: si ya existen ambas salidas, no hace nada."""
+    img_path, msk_path, split, stem, dst, max_side = job
+    dst = Path(dst)
+    out_img = dst / "images" / split / (stem + ".jpg")
+    out_msk = dst / "masks" / split / (stem + ".png")
+    if out_img.exists() and out_msk.exists():
+        return Counter()
+    import time
+    for intento in range(4):                      # Drive a veces falla al leer: reintenta
+        try:
+            im = Image.open(img_path); im.size
+            break
+        except OSError:
+            if intento == 3:
+                raise
+            time.sleep(2 * (intento + 1))
+    with im:
+        W, H = im.size
+        sc = min(1.0, max_side / max(W, H))
+        tw, th = max(1, round(W * sc)), max(1, round(H * sc))
+        im.draft("RGB", (tw, th))                 # decodifica JPEG ya reducido (rápido)
+        img = im.convert("RGB").resize((tw, th), Image.LANCZOS)
+    if msk_path:
+        with Image.open(msk_path) as mi:
+            mi = mi.resize((tw, th), Image.NEAREST)   # NEAREST: no inventa colores/ids
+            m = _CONV.convert_image(mi)
+    else:
+        m = np.zeros((th, tw), dtype=np.uint8)
+    # primero la máscara, al final la imagen: así "existe imagen" => par completo
+    Image.fromarray(m).save(out_msk)
+    img.save(out_img, quality=95)
+    return Counter(_CONV.unknown)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--images-root", required=True,
@@ -167,6 +213,11 @@ def main():
     ap.add_argument("--test", type=float, default=0.15)
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--cell", type=float, default=CELL_DEG)
+    ap.add_argument("--max-side", type=int, default=1024,
+                    help="Lado mayor al que se reducen imágenes y máscaras (originales 4K)")
+    ap.add_argument("--workers", type=int, default=4)
+    ap.add_argument("--fraction", type=float, default=0.25,
+                    help="Fracción del dataset a usar (estratificada por fuente y has_mask). 1.0 = todo")
     ap.add_argument("--dry-run", action="store_true",
                     help="Solo reporta emparejamiento y split; no copia nada")
     a = ap.parse_args()
@@ -198,6 +249,11 @@ def main():
     if df.empty:
         raise SystemExit("Nada que procesar. Revisa --images-root / --masks.")
 
+    if a.fraction < 1.0:
+        keep = df.groupby(["source", "has_mask"]).sample(frac=a.fraction, random_state=a.seed).index
+        df = df.loc[keep].copy()
+        print(f"\n[SUBMUESTREO] usando {len(df)} imágenes ({a.fraction:.0%}), seed={a.seed}")
+
     df["group"] = (df.source + "_"
                    + (df.lat / a.cell).round().astype(int).astype(str) + "_"
                    + (df.lon / a.cell).round().astype(int).astype(str))
@@ -217,24 +273,28 @@ def main():
     conv = MaskConverter(labelmap if Path(labelmap).exists() else None)
 
     dst = Path(a.dst)
-    for s in ("train", "val", "test"):
-        (dst / "images" / s).mkdir(parents=True, exist_ok=True)
-        (dst / "masks" / s).mkdir(parents=True, exist_ok=True)
+    for s_ in ("train", "val", "test"):
+        (dst / "images" / s_).mkdir(parents=True, exist_ok=True)
+        (dst / "masks" / s_).mkdir(parents=True, exist_ok=True)
 
-    for r in df.itertuples():
-        stem = Path(r.image_name).stem                 # nombre ORIGINAL del manifiesto
-        shutil.copy2(r.img_path, dst / "images" / r.split / (stem + Path(r.img_path).suffix.lower()))
-        if r.has_mask:
-            m = conv(Path(r.msk_path))
-        else:
-            with Image.open(r.img_path) as im:
-                m = np.zeros((im.height, im.width), dtype=np.uint8)
-        Image.fromarray(m, mode="L").save(dst / "masks" / r.split / (stem + ".png"))
+    jobs = [(str(r.img_path), str(r.msk_path) if r.has_mask else None, r.split,
+             Path(r.image_name).stem, str(dst), a.max_side) for r in df.itertuples()]
+    unknown = Counter()
+    from multiprocessing import Pool
+    try:
+        from tqdm import tqdm
+    except ImportError:
+        tqdm = lambda it, **k: it
+    with Pool(a.workers, initializer=_init_worker,
+              initargs=(labelmap if Path(labelmap).exists() else None,)) as pool:
+        for unk in tqdm(pool.imap_unordered(_process_one, jobs, chunksize=8),
+                        total=len(jobs), desc="procesando"):
+            unknown.update(unk)
 
     out = df[["image_name", "source", "has_mask", "lat", "lon", "group", "split"]]
     out.to_csv(dst / "splits.csv", index=False)
-    if conv.unknown:
-        print(f"[AVISO] valores/colores no reconocidos en máscaras: {dict(conv.unknown)}")
+    if unknown:
+        print(f"[AVISO] valores/colores no reconocidos en máscaras (→ fondo): {dict(unknown)}")
     print(f"\n✅ Listo en {dst}  (splits.csv incluido)")
 
 
