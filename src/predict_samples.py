@@ -23,7 +23,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import torch
 import torch.nn.functional as F
-from PIL import Image
+from PIL import Image, ImageOps
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -32,7 +32,7 @@ from src.eda import COLORS, CLASSES, overlay  # noqa: E402
 
 import segmentation_models_pytorch as smp  # noqa: E402
 
-EXT = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
+EXT = {".jpg", ".jpeg", ".jfif", ".png", ".bmp", ".webp"}   # .jfif es un JPEG normal
 
 
 def collect(paths):
@@ -70,7 +70,8 @@ def main():
     ap.add_argument("--images", nargs="*", default=[])
     ap.add_argument("--from-split", default=None, choices=[None, "train", "val", "test"])
     ap.add_argument("--proc", default=None)
-    ap.add_argument("--n", type=int, default=5)
+    ap.add_argument("--n", type=int, default=None,
+                    help="máx. de imágenes (por defecto: todas las de --images, o 5 con --from-split)")
     ap.add_argument("--out", default=str(ROOT / "eval" / "samples.png"))
     a = ap.parse_args()
 
@@ -81,14 +82,21 @@ def main():
     files = collect(a.images)
     if a.from_split:
         allf = sorted(f for f in (Path(a.proc) / "images" / a.from_split).iterdir() if f.suffix.lower() in EXT)
-        files += allf[:: max(1, len(allf) // a.n)][: a.n]
+        k = a.n or 5
+        files += allf[:: max(1, len(allf) // k)][:k]
+    files = files[: a.n] if a.n else files          # --n limita cuántas se muestran
     if not files:
         raise SystemExit("No hay imágenes. Usa --images o --from-split.")
 
     n = len(files)
-    fig, axes = plt.subplots(2, n, figsize=(4.2 * n, 7.5), squeeze=False)
+    ncols = min(5, n)
+    pares = -(-n // ncols)                       # filas de (original, predicción)
+    fig, axes = plt.subplots(2 * pares, ncols, figsize=(4.2 * ncols, 7.2 * pares), squeeze=False)
+    for ax in axes.ravel():
+        ax.axis("off")
     for i, f in enumerate(files):
-        im = Image.open(f).convert("RGB")
+        r, c_ = (i // ncols) * 2, i % ncols
+        im = ImageOps.exif_transpose(Image.open(f)).convert("RGB")   # respeta la rotación de fotos de celular
         im.thumbnail((1024, 1024))               # fotos 4K -> manejable para mostrar
         img = np.array(im)
         pred, conf = predict(model, img, tf, device)
@@ -97,9 +105,9 @@ def main():
             m = pred == c
             if m.any():
                 lines.append(f"{CLASSES[c]}: {100 * m.mean():.1f}% área, conf {conf[m].mean():.2f}")
-        axes[0, i].imshow(img); axes[0, i].axis("off"); axes[0, i].set_title(Path(f).name[:28], fontsize=8)
-        axes[1, i].imshow(overlay(img, pred)); axes[1, i].axis("off")
-        axes[1, i].set_title("\n".join(lines) or "sin daños detectados", fontsize=7)
+        axes[r, c_].imshow(img); axes[r, c_].set_title(Path(f).name[:28], fontsize=8)
+        axes[r + 1, c_].imshow(overlay(img, pred))
+        axes[r + 1, c_].set_title("\n".join(lines) or "sin daños detectados", fontsize=7)
     handles = [plt.Rectangle((0, 0), 1, 1, color=COLORS[i] / 255) for i in range(1, len(CLASSES))]
     fig.legend(handles, CLASSES[1:], loc="lower center", ncol=5)
     plt.tight_layout(rect=(0, 0.04, 1, 1))
