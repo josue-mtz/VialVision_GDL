@@ -10,8 +10,9 @@ Sin máscaras de referencia, la evaluación es A NIVEL DE IMAGEN y se reporta co
   * alarma válida de una clase = área >= --min-area % de la imagen  Y  confianza media >= --conf
   * imágenes marcadas esperado=ninguno  -> falso positivo si hay alguna alarma válida
   * imágenes con daño esperado          -> acierto si alguna clase esperada da alarma válida
-Etiquetas (docs/ood_etiquetas.csv, columnas imagen,esperado): `esperado` puede ser ninguno, bache, grieta,
-piel_cocodrilo, reductor, o varias con '+'  (ej. bache+grieta). Filas vacías se ignoran.
+Etiquetas (docs/ood_etiquetas.csv, columnas imagen,esperado): `esperado` puede ser ninguno, bache, grieta(s),
+piel_cocodrilo, reductor (o tope), o varias con '+' (ej. bache+grieta). `alcantarilla` (o coladera/rejilla) marca
+objetos que NO son daño pero se parecen: cualquier alarma ahí cuenta como falso positivo. Filas vacías se ignoran.
 Requisito de la rúbrica: al menos 50 imágenes (o un video) de Guadalajara.
 """
 import argparse
@@ -33,50 +34,7 @@ from src.transforms import get_val_transform  # noqa: E402
 from src.eda import CLASSES, overlay  # noqa: E402
 from src.predict_samples import load_model, predict, collect  # noqa: E402
 
-# >>> lógica pura (se prueba sin torch)
-NONE_WORDS = {"ninguno", "ninguna", "sin_dano", "sin_daño", "nada", "no"}
-ALIASES = {"grieta": ["grieta_longitudinal", "grieta_transversal"], "tope": ["reductor"], "bache": ["bache"]}
-
-
-def parse_expected(txt):
-    """'bache+grieta' -> {'bache','grieta_longitudinal','grieta_transversal'};  'ninguno' -> set();  vacío -> None"""
-    if txt is None or (isinstance(txt, float) and np.isnan(txt)) or str(txt).strip() == "":
-        return None
-    out = set()
-    for tok in str(txt).replace(",", "+").split("+"):
-        t = tok.strip().lower()
-        if not t or t in NONE_WORDS:
-            continue
-        out.update(ALIASES.get(t, [t]))
-    return out
-
-
-def summarize(df, labels):
-    """df: una fila por imagen con columna 'validas' (lista de clases). labels: DataFrame(imagen, esperado)."""
-    lab = {Path(str(i)).stem.lower(): parse_expected(e) for i, e in zip(labels.imagen, labels.esperado)}
-    fp = n_none = hit = n_dmg = extras = 0
-    detail = []
-    for r in df.itertuples():
-        exp = lab.get(Path(r.imagen).stem.lower())
-        if exp is None:
-            continue
-        val = set(r.validas)
-        if not exp:
-            n_none += 1
-            bad = bool(val)
-            fp += bad
-            detail.append((r.imagen, "ninguno", sorted(val), "FALSO POSITIVO" if bad else "ok"))
-        else:
-            n_dmg += 1
-            ok = bool(exp & val)
-            hit += ok
-            extras += len(val - exp)
-            detail.append((r.imagen, "+".join(sorted(exp)), sorted(val), "acierto" if ok else "NO DETECTADO"))
-    return {"imagenes_sin_dano": n_none, "falsos_positivos": fp,
-            "tasa_falsos_positivos": fp / n_none if n_none else None,
-            "imagenes_con_dano": n_dmg, "aciertos": hit, "tasa_acierto": hit / n_dmg if n_dmg else None,
-            "clases_extra_detectadas": extras, "detalle": detail}
-# <<<
+from src.ood_logic import summarize  # noqa: E402  (lógica pura: etiquetas y métricas)
 
 
 def main():
@@ -137,8 +95,14 @@ def main():
         labels = pd.read_csv(a.labels)
         s = summarize(df, labels)
         summ.update(s)
-        print(f"Falsos positivos: {s['falsos_positivos']}/{s['imagenes_sin_dano']} imágenes sin daño")
-        print(f"Aciertos:         {s['aciertos']}/{s['imagenes_con_dano']} imágenes con daño")
+        if s["etiquetas_desconocidas"]:
+            print("⚠️ etiquetas no reconocidas (revisa ortografía):", s["etiquetas_desconocidas"])
+        print(f"Falsos positivos (sin daño):   {s['falsos_positivos_sin_dano']}/{s['imagenes_sin_dano']}")
+        print(f"Falsos positivos (alcantarilla): {s['falsos_positivos_distractor']}/{s['imagenes_distractor']}")
+        print(f"Aciertos (con daño):           {s['aciertos']}/{s['imagenes_con_dano']}")
+        for c, v in s["recall_por_clase"].items():
+            if v["n"]:
+                print(f"   {c:20s} {v['aciertos']}/{v['n']}")
         for d in s["detalle"]:
             print("  ", d)
     else:

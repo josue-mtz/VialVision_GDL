@@ -74,7 +74,6 @@ def export_onnx(model, dummy, path):
 
 
 def main():
-    torch.set_num_threads(os.cpu_count() or 1)
     ap = argparse.ArgumentParser()
     ap.add_argument("--names", nargs="+", required=True)
     ap.add_argument("--ckpt-root", required=True)
@@ -87,6 +86,7 @@ def main():
     a = ap.parse_args()
 
     import onnxruntime as ort
+    torch.set_num_threads(os.cpu_count() or 1)   # mismos núcleos que ONNX Runtime -> comparación justa
     out_dir, models_dir = Path(a.out_dir), Path(a.models_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     models_dir.mkdir(parents=True, exist_ok=True)
