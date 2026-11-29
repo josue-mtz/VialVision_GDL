@@ -1,0 +1,5 @@
+{
+  "name": "unet",
+  "ckpt": "/content/drive/MyDrive/VialVision/checkpoints/unet/best.pth",
+  "onnx": "/content/drive/MyDrive/VialVision/models/unet.onnx"
+}

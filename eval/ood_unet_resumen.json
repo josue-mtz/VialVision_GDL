@@ -1,0 +1,55 @@
+{
+  "n_imagenes": 51,
+  "umbral_conf": 0.7,
+  "area_min_pct": 0.5,
+  "alarmas": 20,
+  "imagenes_sin_dano": 2,
+  "falsos_positivos": 0,
+  "tasa_falsos_positivos": 0.0,
+  "imagenes_con_dano": 4,
+  "aciertos": 0,
+  "tasa_acierto": 0.0,
+  "clases_extra_detectadas": 2,
+  "detalle": [
+    [
+      "img1.jpg",
+      "bache",
+      [
+        "piel_cocodrilo"
+      ],
+      "NO DETECTADO"
+    ],
+    [
+      "img10.jpg",
+      "ninguno",
+      [],
+      "ok"
+    ],
+    [
+      "img2.jpg",
+      "bache",
+      [],
+      "NO DETECTADO"
+    ],
+    [
+      "img4.jpg",
+      "reductor",
+      [],
+      "NO DETECTADO"
+    ],
+    [
+      "img8.jpg",
+      "bache",
+      [
+        "piel_cocodrilo"
+      ],
+      "NO DETECTADO"
+    ],
+    [
+      "img9.jpg",
+      "ninguno",
+      [],
+      "ok"
+    ]
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "name": "unet",
+  "arch": "unet",
+  "encoder": "mobilenet_v2",
+  "input_hw": [
+    512,
+    512
+  ],
+  "params_millions": 6.62967,
+  "size_mb_fp32": 26.51868,
+  "onnx_size_mb": 26.498229,
+  "onnx_check": {
+    "max_abs_diff": 1.4781951904296875e-05,
+    "argmax_agreement": 1.0
+  },
+  "latency": {
+    "pytorch_cpu_fp32": {
+      "mean_ms": 549.649453649954,
+      "p50_ms": 534.336769499987,
+      "p95_ms": 622.5085033993311,
+      "fps": 1.819341388151098,
+      "n": 20
+    },
+    "pytorch_gpu_fp32": {
+      "mean_ms": 14.1815982600383,
+      "p50_ms": 13.490692499999568,
+      "p95_ms": 18.37300159982078,
+      "fps": 70.51391399359098,
+      "n": 50
+    },
+    "pytorch_gpu_fp16": {
+      "mean_ms": 10.345181180000509,
+      "p50_ms": 10.035850999884133,
+      "p95_ms": 11.08958790032375,
+      "fps": 96.66336264204034,
+      "n": 50
+    },
+    "onnxruntime_cpu_fp32": {
+      "mean_ms": 290.9375881499727,
+      "p50_ms": 288.8496059999852,
+      "p95_ms": 302.1081821000735,
+      "fps": 3.437163298007816,
+      "n": 20
+    }
+  },
+  "hardware": {
+    "cpu": "x86_64",
+    "cpu_count": 2,
+    "torch_threads": 1,
+    "gpu": "Tesla T4",
+    "torch": "2.14.1+cu130",
+    "onnxruntime": "1.32.0",
+    "tag": "colab"
+  }
+}

@@ -1,0 +1,4 @@
+fuente,imagenes,IoU_background,IoU_grieta_longitudinal,IoU_grieta_transversal,IoU_piel_cocodrilo,IoU_bache,IoU_reductor,mIoU_danos
+Dash,38,0.984,0.476,0.517,0.409,0.01,,0.353
+Drone,82,0.96,0.075,0.378,0.589,0.1,,0.228
+Mobile,45,0.926,0.411,0.566,0.804,0.657,0.808,0.649
