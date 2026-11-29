@@ -74,6 +74,7 @@ def export_onnx(model, dummy, path):
 
 
 def main():
+    torch.set_num_threads(os.cpu_count() or 1)
     ap = argparse.ArgumentParser()
     ap.add_argument("--names", nargs="+", required=True)
     ap.add_argument("--ckpt-root", required=True)
