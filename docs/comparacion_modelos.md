@@ -22,6 +22,15 @@ La latencia de CPU **cambia con la máquina**: se re-mide el `.onnx` en la lapto
 | deeplabv3plus | 4.38 | 17.5 | 17.5 | 300.6 | 170.4 | 5.9 | 8.8 | 8.8 |
 
 ## Recomendación automática (a validar por el equipo)
-Ningún modelo cumple ≤ 100 ms en CPU con ONNX en esta máquina (medición de Colab).
+Ningún modelo cumple ≤ 100 ms en CPU con ONNX en la CPU de Colab (2 vCPU, no representativa de la demo).
 
-_Sin sugerencia automática._
+## Medición en la laptop de la demo (ONNX Runtime, CPU, batch 1, 512×512)
+Intel Core i7-10610U @ 1.80 GHz, 32 GB RAM, Windows 11, onnxruntime 1.32.0 (`src/bench_onnx.py`).
+
+| modelo | media (ms) | p50 (ms) | p95 (ms) | FPS |
+|---|---|---|---|---|
+| unet | 225.8 | 221.2 | 260.1 | 4.4 |
+| deeplabv3plus | 71.9 | 68.1 | 98.5 | 13.9 |
+
+**Recomendación: DeepLabV3+** (único ≥ 10 FPS en la laptop; mIoU de test equivalente: 0.586 vs 0.592).
+(Bloque agregado a mano: `compare_models.py` lo borra si se vuelve a ejecutar.)
