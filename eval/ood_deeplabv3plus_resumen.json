@@ -1,0 +1,387 @@
+{
+  "n_imagenes": 51,
+  "umbral_conf": 0.7,
+  "area_min_pct": 0.5,
+  "alarmas": 19,
+  "imagenes_sin_dano": 15,
+  "falsos_positivos_sin_dano": 2,
+  "tasa_fp_sin_dano": 0.13333333333333333,
+  "imagenes_distractor": 5,
+  "falsos_positivos_distractor": 3,
+  "tasa_fp_distractor": 0.6,
+  "imagenes_con_dano": 31,
+  "aciertos": 8,
+  "tasa_acierto": 0.25806451612903225,
+  "clases_extra_detectadas": 8,
+  "recall_por_clase": {
+    "grieta_longitudinal": {
+      "n": 5,
+      "aciertos": 0
+    },
+    "grieta_transversal": {
+      "n": 5,
+      "aciertos": 0
+    },
+    "piel_cocodrilo": {
+      "n": 0,
+      "aciertos": 0
+    },
+    "bache": {
+      "n": 19,
+      "aciertos": 7
+    },
+    "reductor": {
+      "n": 7,
+      "aciertos": 1
+    }
+  },
+  "etiquetas_desconocidas": [],
+  "detalle": [
+    [
+      "img1.jpg",
+      "bache",
+      [
+        "piel_cocodrilo"
+      ],
+      "NO DETECTADO"
+    ],
+    [
+      "img10.jpg",
+      "ninguno",
+      [
+        "reductor"
+      ],
+      "FALSO POSITIVO"
+    ],
+    [
+      "img11.jpg",
+      "bache",
+      [
+        "bache"
+      ],
+      "acierto"
+    ],
+    [
+      "img12.jpg",
+      "ninguno",
+      [],
+      "ok"
+    ],
+    [
+      "img13.jpg",
+      "bache",
+      [
+        "bache"
+      ],
+      "acierto"
+    ],
+    [
+      "img14.jpg",
+      "ninguno",
+      [],
+      "ok"
+    ],
+    [
+      "img15.jpg",
+      "bache",
+      [],
+      "NO DETECTADO"
+    ],
+    [
+      "img16.jpg",
+      "bache",
+      [],
+      "NO DETECTADO"
+    ],
+    [
+      "img17.jpg",
+      "bache",
+      [],
+      "NO DETECTADO"
+    ],
+    [
+      "img18.jpg",
+      "grieta_longitudinal+grieta_transversal",
+      [],
+      "NO DETECTADO"
+    ],
+    [
+      "img19.jpg",
+      "reductor",
+      [
+        "reductor"
+      ],
+      "acierto"
+    ],
+    [
+      "img2.jpg",
+      "bache",
+      [
+        "bache"
+      ],
+      "acierto"
+    ],
+    [
+      "img20.jpg",
+      "reductor",
+      [
+        "bache"
+      ],
+      "NO DETECTADO"
+    ],
+    [
+      "img21.jpg",
+      "ninguno",
+      [],
+      "ok"
+    ],
+    [
+      "img22.jpg",
+      "bache",
+      [],
+      "NO DETECTADO"
+    ],
+    [
+      "img23.jpg",
+      "reductor",
+      [],
+      "NO DETECTADO"
+    ],
+    [
+      "img24.jpg",
+      "grieta_longitudinal+grieta_transversal",
+      [],
+      "NO DETECTADO"
+    ],
+    [
+      "img25.jpg",
+      "ninguno",
+      [],
+      "ok"
+    ],
+    [
+      "img26.jpg",
+      "ninguno",
+      [],
+      "ok"
+    ],
+    [
+      "img27.jpg",
+      "bache",
+      [],
+      "NO DETECTADO"
+    ],
+    [
+      "img28.jpg",
+      "ninguno",
+      [],
+      "ok"
+    ],
+    [
+      "img29.jpg",
+      "ninguno",
+      [],
+      "ok"
+    ],
+    [
+      "img3.jpg",
+      "reductor",
+      [
+        "piel_cocodrilo"
+      ],
+      "NO DETECTADO"
+    ],
+    [
+      "img30.jpg",
+      "distractor",
+      [
+        "reductor"
+      ],
+      "FALSO POSITIVO"
+    ],
+    [
+      "img31.jpg",
+      "distractor",
+      [
+        "piel_cocodrilo"
+      ],
+      "FALSO POSITIVO"
+    ],
+    [
+      "img32.jpg",
+      "ninguno",
+      [],
+      "ok"
+    ],
+    [
+      "img33.jpg",
+      "bache",
+      [
+        "bache",
+        "reductor"
+      ],
+      "acierto"
+    ],
+    [
+      "img34.jpg",
+      "bache",
+      [],
+      "NO DETECTADO"
+    ],
+    [
+      "img35.jpg",
+      "bache",
+      [],
+      "NO DETECTADO"
+    ],
+    [
+      "img36.jpg",
+      "distractor",
+      [
+        "reductor"
+      ],
+      "FALSO POSITIVO"
+    ],
+    [
+      "img37.jpg",
+      "grieta_longitudinal+grieta_transversal",
+      [],
+      "NO DETECTADO"
+    ],
+    [
+      "img38.jpg",
+      "ninguno",
+      [],
+      "ok"
+    ],
+    [
+      "img39.jpg",
+      "distractor",
+      [],
+      "ok"
+    ],
+    [
+      "img4.jpg",
+      "reductor",
+      [],
+      "NO DETECTADO"
+    ],
+    [
+      "img40.jpg",
+      "bache",
+      [
+        "bache",
+        "piel_cocodrilo"
+      ],
+      "acierto"
+    ],
+    [
+      "img41.jpg",
+      "ninguno",
+      [],
+      "ok"
+    ],
+    [
+      "img42.jpg",
+      "bache",
+      [
+        "piel_cocodrilo"
+      ],
+      "NO DETECTADO"
+    ],
+    [
+      "img43.jpg",
+      "bache",
+      [],
+      "NO DETECTADO"
+    ],
+    [
+      "img44.jpg",
+      "bache",
+      [
+        "bache"
+      ],
+      "acierto"
+    ],
+    [
+      "img45.jpg",
+      "distractor",
+      [],
+      "ok"
+    ],
+    [
+      "img46.jpg",
+      "ninguno",
+      [],
+      "ok"
+    ],
+    [
+      "img47.jpg",
+      "grieta_longitudinal+grieta_transversal",
+      [],
+      "NO DETECTADO"
+    ],
+    [
+      "img48.jpg",
+      "ninguno",
+      [],
+      "ok"
+    ],
+    [
+      "img49.jpg",
+      "ninguno",
+      [],
+      "ok"
+    ],
+    [
+      "img5.jpg",
+      "reductor",
+      [],
+      "NO DETECTADO"
+    ],
+    [
+      "img50.jpg",
+      "bache",
+      [
+        "bache"
+      ],
+      "acierto"
+    ],
+    [
+      "img51.jpg",
+      "bache",
+      [
+        "reductor"
+      ],
+      "NO DETECTADO"
+    ],
+    [
+      "img6.jpg",
+      "reductor",
+      [],
+      "NO DETECTADO"
+    ],
+    [
+      "img7.jpg",
+      "grieta_longitudinal+grieta_transversal",
+      [],
+      "NO DETECTADO"
+    ],
+    [
+      "img8.jpg",
+      "bache",
+      [
+        "piel_cocodrilo"
+      ],
+      "NO DETECTADO"
+    ],
+    [
+      "img9.jpg",
+      "ninguno",
+      [
+        "reductor"
+      ],
+      "FALSO POSITIVO"
+    ]
+  ]
+}
