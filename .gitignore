@@ -21,3 +21,6 @@ venv/
 # VS Code
 .vscode/
 .DS_Store
+# Fase 2
+checkpoints/
+eval/smoke_*
