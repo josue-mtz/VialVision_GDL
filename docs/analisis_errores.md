@@ -84,16 +84,19 @@ Conclusión: **ningún umbral resuelve el problema**. Subir la confianza elimina
 4. **Más datos del IRD:** subir `--fraction` por encima de 0.25 (hoy se usa 1/4 por tiempo de cómputo).
 5. **En la app (Fase 5):** exigir persistencia (la misma clase en ≥ N cuadros consecutivos) y área mínima por clase antes de registrar un punto; no registrar `reductor` automáticamente sin revisión, dado el 80 % de falsos positivos en alcantarillas.
 
-## 6. Decisión del modelo (completar tras medir en la laptop)
+## 6. Decisión del modelo
 Calidad (test): U-Net 0.592 vs DeepLabV3+ 0.586 de mIoU de daños, **empate técnico**; en validación gana U-Net (0.637 vs 0.615). Tamaño: 6.63 M vs 4.38 M parámetros.
-Velocidad en CPU (Colab, 2 núcleos, ONNX): U-Net 291 ms, DeepLabV3+ 157 ms; **re-medir en la laptop con `src/bench_onnx.py`** (la medición de Colab no es la de la demo).
+Velocidad medida en la laptop de la demo (ONNX Runtime, CPU, batch 1, 512×512, `src/bench_onnx.py`; Intel64 Family 6 Model 142 Stepping 12, Windows 11, onnxruntime 1.32.0):
 
-- Laptop: U-Net __ ms (__ FPS) · DeepLabV3+ __ ms (__ FPS)
-- **Modelo elegido:** __
-- **Por qué:** (elige una y deja solo ese párrafo)
-  - *Si U-Net ≥ 10 FPS:* U-Net cumple el requisito de tiempo real en el hardware de la demo y tiene mejor mIoU de validación (0.637 vs 0.615); la diferencia en test (0.006) es ruido.
-  - *Si U-Net < 10 FPS y DeepLabV3+ ≥ 10 FPS:* DeepLabV3+ es el único que cumple los 10 FPS en la laptop, con un mIoU de test equivalente (0.586 vs 0.592) y menos parámetros.
-  - *Si ninguno llega:* se reduce la resolución de entrada (288×512) y se reentrena el elegido; se documenta el costo en calidad.
+| modelo | media (ms) | p50 (ms) | p95 (ms) | FPS |
+|---|---|---|---|---|
+| U-Net | 225.8 | 221.2 | 260.1 | 4.4 |
+| DeepLabV3+ | 71.9 | 68.1 | 98.5 | 13.9 |
+
+- **Modelo elegido: DeepLabV3+ (mobilenet_v2)**
+- **Por qué:** es el único que supera los 10 FPS en la laptop de la demo (13.9 vs 4.4), con un mIoU de test equivalente (0.586 vs 0.592; diferencia dentro del ruido) y menos parámetros (4.38 M vs 6.63 M). Su p95 (98.5 ms) queda justo en el límite de 100 ms.
+- **Salvedad:** son tiempos de inferencia pura. La app (decodificar video, preprocesar, dibujar) restará FPS; se mide de extremo a extremo en la Fase 4. Plan B si baja de 10 FPS: entrada de 288×512 y reentrenar.
+- Las secciones 2–4 describen el baseline U-Net; los resultados de DeepLabV3+ se agregan al repetir el análisis con ese modelo.
 
 ## 7. Limitaciones de este análisis
 - Evaluación fuera de distribución **a nivel de imagen**, sin máscaras; un solo anotador.

@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 """Barrido de umbrales SIN modelo ni GPU (solo pandas). Usa el CSV que dejó ood_eval.py.
-  python src/ood_sweep.py --name unet --labels docs/ood_etiquetas.csv
+python src/ood_sweep.py --name unet --labels docs/ood_etiquetas.csv
 Sirve para elegir el umbral de confianza / área mínima de la Fase 5 con evidencia propia."""
 import argparse
 import json
