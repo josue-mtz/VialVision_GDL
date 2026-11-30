@@ -401,7 +401,7 @@ def hardware_info(args, det):
         descripcion=args.hardware or "(sin especificar: usa --hardware \"CPU, RAM, SO\")",
         cpu=platform.processor(), nucleos_logicos=os.cpu_count(), so=platform.platform(),
         python=platform.python_version(), onnxruntime=ort.__version__, opencv=cv2.__version__,
-        proveedores=["CPUExecutionProvider"], hilos_ort=det.threads or "auto",
+        proveedores=["CPUExecutionProvider"], hilos_ort=det.threads or "auto", ort_spinning=det.spin, hilos_opencv=cv2.getNumThreads(),
     )
 
 
@@ -414,6 +414,8 @@ def parse():
     ap.add_argument("--min-area", type=float, default=0.5, help="área mínima de la clase, %% del cuadro")
     ap.add_argument("--stride", type=int, default=1, help="inferir 1 de cada N cuadros (plan B si no llega a 10 FPS)")
     ap.add_argument("--threads", type=int, default=0, help="hilos de ONNX Runtime (0 = automático)")
+    ap.add_argument("--no-spin", action="store_true", help="ORT sin espera activa entre hilos (prueba si el FPS sube)")
+    ap.add_argument("--cv-threads", type=int, default=1, help="hilos internos de OpenCV (1 = no compite con el modelo)")
     ap.add_argument("--display-width", type=int, default=960, help="ancho máximo de la ventana/video de salida")
     ap.add_argument("--out", default=None, help="guarda el video con las superposiciones (.mp4)")
     ap.add_argument("--no-display", action="store_true", help="sin ventana")
@@ -435,10 +437,11 @@ def main():
         a.loop = True
         a.max_frames = a.max_frames or (a.frames + WARMUP)
     a.stride = max(1, a.stride)
+    cv2.setNumThreads(max(0, a.cv_threads))
 
     # ---- modelo y fuente (errores claros, sin traceback)
     try:
-        det = Detector(a.model, conf=a.conf, min_area=a.min_area, threads=a.threads)
+        det = Detector(a.model, conf=a.conf, min_area=a.min_area, threads=a.threads, spin=not a.no_spin)
     except FileNotFoundError as e:
         log(f"ERROR: {e}\n  Copia/exporta el .onnx a models/ (ver docs/fase4_rendimiento.md) o usa --model.")
         return 2

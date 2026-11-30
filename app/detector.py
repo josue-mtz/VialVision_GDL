@@ -68,13 +68,15 @@ def to_bgr3(frame) -> np.ndarray:
 
 class Detector:
     def __init__(self, model_path: str, conf: float = 0.70, min_area: float = 0.5,
-                 threads: int = 0, size: int = 512):
+                 threads: int = 0, size: int = 512, spin: bool = True):
         if not os.path.isfile(model_path):
             raise FileNotFoundError(f"No encuentro el modelo: {model_path}")
         so = ort.SessionOptions()
         so.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
         if threads > 0:
             so.intra_op_num_threads = threads
+        if not spin:                                   # evita que los hilos de ORT se queden esperando activos (mejor si hay otros hilos)
+            so.add_session_config_entry("session.intra_op.allow_spinning", "0")
         self.session = ort.InferenceSession(model_path, so, providers=["CPUExecutionProvider"])
         inp = self.session.get_inputs()[0]
         self.input_name = inp.name
@@ -85,6 +87,7 @@ class Detector:
         self.conf = conf
         self.min_area = min_area
         self.threads = threads
+        self.spin = spin
         # reutiliza buffers para no reservar memoria en cada cuadro
         self._buf = np.empty((1, 3, self.h, self.w), dtype=np.float32)
         self._rgb = np.empty((self.h, self.w, 3), dtype=np.float32)
