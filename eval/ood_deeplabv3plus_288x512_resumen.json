@@ -1,8 +1,4 @@
 {
-  "n_imagenes": 51,
-  "umbral_conf": 0.7,
-  "area_min_pct": 0.5,
-  "alarmas": 24,
   "imagenes_sin_dano": 15,
   "falsos_positivos_sin_dano": 1,
   "tasa_fp_sin_dano": 0.06666666666666667,
@@ -396,5 +392,8 @@
       [],
       "ok"
     ]
-  ]
+  ],
+  "n_imagenes": 51,
+  "umbral_conf": 0.7,
+  "area_min_pct": 0.5
 }
