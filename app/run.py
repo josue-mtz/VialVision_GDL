@@ -409,7 +409,7 @@ def hardware_info(args, det):
 def parse():
     ap = argparse.ArgumentParser(description="VialVision GDL — detección de daños viales en tiempo real")
     ap.add_argument("--source", default="0", help="video (ruta/URL), índice de cámara (0, 1...) o carpeta de imágenes")
-    ap.add_argument("--model", default=str(ROOT / "models" / "deeplabv3plus.onnx"))
+    ap.add_argument("--model", default=str(ROOT / "models" / "deeplabv3plus_288x512.onnx"))
     ap.add_argument("--conf", type=float, default=0.70, help="confianza mínima (0-1) para considerar válida una detección")
     ap.add_argument("--min-area", type=float, default=0.5, help="área mínima de la clase, %% del cuadro")
     ap.add_argument("--stride", type=int, default=1, help="inferir 1 de cada N cuadros (plan B si no llega a 10 FPS)")

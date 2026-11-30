@@ -1,20 +1,20 @@
 {
-  "frames_procesados": 310,
-  "frames_medidos": 300,
-  "fps_extremo_a_extremo": 4.02,
-  "latencia_ms_media": 252.5,
-  "latencia_ms_p50": 248.0,
-  "latencia_ms_p95": 301.2,
-  "modelo_ms_media": 203.3,
-  "modelo_ms_p95": 209.5,
-  "pct_frames_dentro_de_100ms": 0.0,
-  "frames_con_dano_valido": 34,
+  "frames_procesados": 77,
+  "frames_medidos": 67,
+  "fps_extremo_a_extremo": 10.19,
+  "latencia_ms_media": 118.6,
+  "latencia_ms_p50": 113.5,
+  "latencia_ms_p95": 161.1,
+  "modelo_ms_media": 46.4,
+  "modelo_ms_p95": 60.8,
+  "pct_frames_dentro_de_100ms": 43.3,
+  "frames_con_dano_valido": 67,
   "errores_de_inferencia": 0,
-  "cumple_10fps": false,
-  "motivo_de_fin": "limite_de_cuadros",
-  "fuente": "tu_video.mp4",
-  "modelo": "deeplabv3plus.onnx",
-  "entrada": "512x512",
+  "cumple_10fps": true,
+  "motivo_de_fin": "usuario",
+  "fuente": "0",
+  "modelo": "deeplabv3plus_288x512.onnx",
+  "entrada": "512x288",
   "conf": 0.7,
   "area_min_pct": 0.5,
   "stride": 1,
@@ -31,7 +31,9 @@
     "proveedores": [
       "CPUExecutionProvider"
     ],
-    "hilos_ort": "auto"
+    "hilos_ort": "auto",
+    "ort_spinning": true,
+    "hilos_opencv": 1
   },
   "cuadros_omitidos_por_dano": 0
 }

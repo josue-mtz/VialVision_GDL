@@ -39,7 +39,7 @@ def make_video(path, n=60, size=(640, 360)):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--model", default=str(ROOT / "models" / "deeplabv3plus.onnx"))
+    ap.add_argument("--model", default=str(ROOT / "models" / "deeplabv3plus_288x512.onnx"))
     a = ap.parse_args()
     if not Path(a.model).is_file():
         sys.exit(f"Falta el modelo {a.model}. Cópialo a models/ o usa --model.")
