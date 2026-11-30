@@ -10,7 +10,7 @@ Sistema de visión por computadora para detección y georreferenciación de dañ
 |---|---|---|
 | 1 | Repo + datos + EDA + split sin fuga | `notebooks/00_fase1_colab.ipynb` |
 | 2 | U-Net + métricas | `notebooks/02_modelo_unet_colab.ipynb` · tag `fase2` |
-| 3 | DeepLabV3+ + ONNX + errores + OOD (modelo final: DeepLabV3+) | `notebooks/03_comparacion_colab.ipynb`, `docs/analisis_errores.md` · tag `fase3` |
+| 3 | DeepLabV3+ + ONNX + errores + OOD (modelo final: DeepLabV3+ a 288×512) | `notebooks/03_comparacion_colab.ipynb`, `docs/analisis_errores.md` · tag `fase3` |
 | 4 | App en tiempo real (ONNX Runtime, CPU) | `app/run.py`, `docs/fase4_rendimiento.md` |
 | 5 | GPS + dashboard + docs + tag | pendiente |
 

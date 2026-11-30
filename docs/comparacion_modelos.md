@@ -32,5 +32,5 @@ Intel Core i7-10610U @ 1.80 GHz, 32 GB RAM, Windows 11, onnxruntime 1.32.0 (`src
 | unet | 225.8 | 221.2 | 260.1 | 4.4 |
 | deeplabv3plus | 71.9 | 68.1 | 98.5 | 13.9 |
 
-**Recomendación: DeepLabV3+** (único ≥ 10 FPS en la laptop; mIoU de test equivalente: 0.586 vs 0.592).
+Medición en frío, sin la app. En uso sostenido la CPU baja su frecuencia y DeepLabV3+ a 512×512 rinde ~8.7 FPS en la app; por eso el **modelo final es DeepLabV3+ a 288×512** (13.0 FPS sostenidos). Ver `docs/resolucion/comparacion_resolucion.md`, `docs/fase4_rendimiento.md` y `docs/analisis_errores.md` §6.
 (Bloque agregado a mano: `compare_models.py` lo borra si se vuelve a ejecutar.)

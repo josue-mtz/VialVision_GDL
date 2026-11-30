@@ -1,6 +1,7 @@
 # Datos y modelos (pesados, NO se suben)
 data/raw/
 data/processed/
+mis_fotos/
 *.zip
 *.pth
 *.pt
