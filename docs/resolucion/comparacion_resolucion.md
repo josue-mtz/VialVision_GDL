@@ -19,9 +19,9 @@ La latencia de CPU **cambia con la máquina**: se re-mide el `.onnx` en la lapto
 
 | modelo | params_M | MB_fp32 | MB_onnx | ms_pytorch_cpu | ms_onnx_cpu | fps_onnx_cpu | ms_gpu_fp32 | ms_gpu_fp16 |
 |---|---|---|---|---|---|---|---|---|
-| unet | 6.63 | 26.5 | 26.5 | 624.8 | 277.5 | 3.6 | 12.6 | 10.4 |
-| deeplabv3plus | 4.38 | 17.5 | 17.5 | 413.0 | 200.4 | 5.0 | 8.8 | 8.0 |
-| deeplabv3plus_288x512 | 4.38 | 17.5 | 17.5 | 168.5 | 79.8 | 12.5 | 8.1 | 8.4 |
+| unet | 6.63 | 26.5 | 26.5 | 631.5 | 330.5 | 3.0 | 12.4 | 10.2 |
+| deeplabv3plus | 4.38 | 17.5 | 17.5 | 279.2 | 229.6 | 4.4 | 9.3 | 8.4 |
+| deeplabv3plus_288x512 | 4.38 | 17.5 | 17.5 | 160.5 | 83.4 | 12.0 | 8.1 | 8.5 |
 
 ## Recomendación automática (a validar por el equipo)
 Entre los modelos con ≤ 100 ms en CPU (ONNX), `deeplabv3plus_288x512` tiene el mejor mIoU de daños en validación (0.612); no hay otro dentro de 0.01.

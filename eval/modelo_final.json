@@ -1,5 +1,5 @@
 {
-  "name": "deeplabv3plus",
-  "ckpt": "/content/drive/MyDrive/VialVision/checkpoints/deeplabv3plus/best.pth",
-  "onnx": "/content/drive/MyDrive/VialVision/models/deeplabv3plus.onnx"
+  "name": "deeplabv3plus_288x512",
+  "ckpt": "/content/drive/MyDrive/VialVision/checkpoints/deeplabv3plus_288x512/best.pth",
+  "onnx": "/content/drive/MyDrive/VialVision/models/deeplabv3plus_288x512.onnx"
 }
