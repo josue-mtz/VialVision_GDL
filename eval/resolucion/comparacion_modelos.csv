@@ -1,0 +1,4 @@
+modelo,arch,encoder,params_M,MB_fp32,MB_onnx,mIoU_dano_val,mIoU_dano_test,mIoU_todo_test,ms_pytorch_cpu,ms_onnx_cpu,fps_onnx_cpu,ms_gpu_fp32,ms_gpu_fp16,mejor_epoca,IoU_test_grieta_longitudinal,IoU_val_grieta_longitudinal,IoU_test_grieta_transversal,IoU_val_grieta_transversal,IoU_test_piel_cocodrilo,IoU_val_piel_cocodrilo,IoU_test_bache,IoU_val_bache,IoU_test_reductor,IoU_val_reductor
+unet,unet,mobilenet_v2,6.63,26.5,26.5,0.637,0.592,0.653,624.8,277.5,3.6,12.6,10.4,29,0.43,0.29,0.51,0.5,0.7,0.76,0.52,0.72,0.81,0.92
+deeplabv3plus,deeplabv3plus,mobilenet_v2,4.38,17.5,17.5,0.615,0.586,0.647,413.0,200.4,5.0,8.8,8.0,24,0.45,0.25,0.48,0.48,0.67,0.74,0.54,0.69,0.8,0.91
+deeplabv3plus_288x512,deeplabv3plus,mobilenet_v2,4.38,17.5,17.5,0.612,0.548,0.615,168.5,79.8,12.5,8.1,8.4,27,0.44,0.34,0.44,0.46,0.65,0.71,0.43,0.67,0.78,0.89
