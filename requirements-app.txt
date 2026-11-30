@@ -1,0 +1,4 @@
+# Solo lo necesario para la demo (app/run.py). Para entrenar/evaluar usa requirements.txt
+opencv-python>=4.8
+numpy>=1.24
+onnxruntime>=1.17

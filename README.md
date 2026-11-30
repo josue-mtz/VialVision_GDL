@@ -9,9 +9,9 @@ Sistema de visión por computadora para detección y georreferenciación de dañ
 | Fase | Contenido | Estado |
 |---|---|---|
 | 1 | Repo + datos + EDA + split sin fuga | `notebooks/00_fase1_colab.ipynb` |
-| 2 | U-Net + métricas | pendiente |
-| 3 | DeepLabV3+ + ONNX + errores + OOD | pendiente |
-| 4 | App en tiempo real | pendiente |
+| 2 | U-Net + métricas | `notebooks/02_modelo_unet_colab.ipynb` · tag `fase2` |
+| 3 | DeepLabV3+ + ONNX + errores + OOD (modelo final: DeepLabV3+) | `notebooks/03_comparacion_colab.ipynb`, `docs/analisis_errores.md` · tag `fase3` |
+| 4 | App en tiempo real (ONNX Runtime, CPU) | `app/run.py`, `docs/fase4_rendimiento.md` |
 | 5 | GPS + dashboard + docs + tag | pendiente |
 
 ## Datos (Fase 1)
@@ -22,3 +22,14 @@ Sistema de visión por computadora para detección y georreferenciación de dañ
 ## Reproducir Fase 1
 1. Abrir `notebooks/00_fase1_colab.ipynb` en Colab (GPU no necesaria para esta fase).
 2. Ejecutar las celdas 0–7 en orden.
+
+## Demo en tiempo real (Fase 4)
+Solo necesita Python 3.10+ (sin GPU, sin PyTorch):
+```
+pip install -r requirements-app.txt
+python app/run.py --source mi_video.mp4        # video  (o --source 0 para cámara, o una carpeta de fotos)
+```
+Necesita `models/deeplabv3plus.onnx` (no se sube al repo; se exporta en el notebook 03 y queda en `VialVision/models` de Drive).
+En pantalla: máscaras por clase, etiqueta con confianza, FPS y latencia en vivo. Teclas: `q` salir, `p` pausa, `+`/`-` umbral de
+confianza, `m` máscaras, `a` ver también las de baja confianza, `s` captura. Mediciones y casos límite: `docs/fase4_rendimiento.md`.
+Prueba automática de casos límite: `python scripts/probar_casos_limite.py`.
