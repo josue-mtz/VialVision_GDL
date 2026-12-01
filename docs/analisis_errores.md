@@ -3,7 +3,7 @@
 **Modelo analizado:** DeepLabV3+ + MobileNetV2 a **288×512**, el modelo final de la app (sección 6). Se entrenó con las mismas particiones, semilla y loss que los demás; solo cambia la resolución de entrada (por velocidad en la laptop de la demo).
 Se comparan, donde cambia la conclusión, con el mismo modelo a 512×512 y con el baseline U-Net.
 **Evidencia (modelo final):** `eval/errores_deeplabv3plus_288x512_test.csv`, `eval/errores_deeplabv3plus_288x512_test_peores.png`, `eval/errores_deeplabv3plus_288x512_test_falsos_pos.png`, `eval/subgrupos_deeplabv3plus_288x512_test.csv`,
-`eval/ood_deeplabv3plus_288x512.csv`, `eval/ood_deeplabv3plus_288x512_hoja.png`, `eval/ood_deeplabv3plus_288x512_resumen.json`, `eval/ood_deeplabv3plus_288x512_barrido_umbrales.csv`. (Los archivos `*_deeplabv3plus_*` sin sufijo son los de 512×512 y `*_unet_*` los del baseline.)
+`eval/ood_deeplabv3plus_288x512.csv`, `eval/ood_deeplabv3plus_288x512_resumen.json`, `eval/ood_deeplabv3plus_288x512_barrido_umbrales.csv`. (Los archivos `*_deeplabv3plus_*` sin sufijo son los de 512×512 y `*_unet_*` los del baseline.)
 
 ## 1. Resumen
 1. **Dentro de distribución** (test del IRD) el modelo rinde razonablemente: mIoU de daños 0.548 (grieta long. 0.44, grieta transv. 0.44, piel de cocodrilo 0.65, bache 0.43, reductor 0.78). Prácticamente **no inventa daño**: en las 10 imágenes de test sin daño, el falso daño fue 0.00 % del área.

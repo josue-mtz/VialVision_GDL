@@ -1,70 +1,107 @@
 # VialVision GDL
 
-Sistema de visión por computadora para detección y georreferenciación de daños en la vía pública
-(baches, grietas, reductores) en Guadalajara.
+Sistema de visión por computadora que **detecta, clasifica y georreferencia daños en el pavimento** (baches, grietas, piel de cocodrilo y reductores de velocidad) a partir del video de un vehículo municipal, y los muestra en un mapa web.
 
-**Universidad de Guadalajara — Centro Universitario de Guadalajara** · Autor: Josué Uriel Martínez Ruíz
+**Universidad de Guadalajara · CUGDL (Centro Universitario de Guadalajara)** · Proyecto final: sistema de visión por computadora completo · versión `v1.0-final`
 
-## Estado
-| Fase | Contenido | Estado |
+## 1. Problema y usuario
+- **Problema:** los baches y grietas dañan vehículos y causan accidentes; para repararlos hace falta saber **dónde están y de qué tipo**. Ese levantamiento suele depender de reportes ciudadanos e inspecciones manuales.
+- **Usuario:** personal de mantenimiento vial / obras públicas del municipio (y el conductor del vehículo que graba el recorrido).
+- **Qué hace el sistema:** segmenta el daño en cada cuadro (6 clases: fondo, grieta longitudinal, grieta transversal, piel de cocodrilo, bache, reductor), muestra la confianza, y registra cada hallazgo con hora, ubicación, clase y captura en un CSV; un dashboard web lo muestra en un mapa. Es una herramienta de **priorización con revisión humana**, no sustituye la inspección. Detalle: `docs/caso_sector.pdf`.
+
+## 2. Integrantes
+| Nombre completo | Código | Escuela |
 |---|---|---|
-| 1 | Repo + datos + EDA + split sin fuga | `notebooks/00_fase1_colab.ipynb` |
-| 2 | U-Net + métricas | `notebooks/02_modelo_unet_colab.ipynb` · tag `fase2` |
-| 3 | DeepLabV3+ + ONNX + errores + OOD (modelo final: DeepLabV3+ a 288×512) | `notebooks/03_comparacion_colab.ipynb`, `docs/analisis_errores.md` · tag `fase3` |
-| 4 | App en tiempo real (ONNX Runtime, CPU) | `app/run.py`, `docs/fase4_rendimiento.md` · tag `fase4` |
-| 5 | GPS + registro + dashboard + documentación | `app/gps.py`, `app/registro.py`, `dashboard/mapa.py` · tag `v1.0-final` |
+| Josué Uriel Martínez Ruíz | 219872726 | CUGDL, Universidad de Guadalajara |
 
-## Datos (Fase 1)
-- Dataset: IRD-Dataset (Zenodo 10.5281/zenodo.21370736) — 4,352 imágenes, 6 clases. Ver `docs/datasheet.md`.
-- Las imágenes no están en el repo. Pasos de descarga: `scripts/download_data.md`.
-- Split sin fuga por celda geográfica de ~200 m: `data/splits.csv`.
+## 3. Conjunto de datos (resumen)
+- **IRD-Dataset** (Zenodo, DOI 10.5281/zenodo.21370736): 4,352 imágenes de **calles de Bagdad** con máscaras por píxel de 6 clases y tres fuentes de captura (Dash, Drone, Mobile). Se usa **1/4 (1,088 imágenes)** por límites de cómputo: 758 train / 165 val / 165 test.
+- **Particiones sin fuga:** las imágenes se agrupan por celda geográfica de ~200 m (GPS del manifiesto) y cada grupo va completo a un solo split (`data/splits.csv`, `src/prepare_data.py`). El test no se usa para elegir hiperparámetros ni punto de parada.
+- **Desbalance:** las grietas son ≈ 0.3 % de los píxeles → pesos de clase (tope 10) + Dice + aumento (`docs/figuras/eda_desbalance.png`).
+- **Calidad de etiquetas:** 20 muestras revisadas, error estimado ≈ 20 %.
+- **Fuera de distribución:** 51 fotos propias de Guadalajara (31 con daño, 15 sin daño, 5 con alcantarilla), etiquetadas a nivel de imagen; **no se publican** (privacidad).
+- Ficha completa: [`docs/datasheet.md`](docs/datasheet.md). Las imágenes no están en el repo; instrucciones de descarga en [`scripts/download_data.md`](scripts/download_data.md).
 
-## Reproducir Fase 1
-1. Abrir `notebooks/00_fase1_colab.ipynb` en Colab (GPU no necesaria para esta fase).
-2. Ejecutar las celdas 0–7 en orden.
+## 4. Arquitectura y justificación
+![Arquitectura](docs/figuras/arquitectura.png)
 
-## Demo en tiempo real (Fase 4)
-Solo necesita Python 3.10+ (sin GPU, sin PyTorch):
-```
-pip install -r requirements-app.txt
-python app/run.py --source mi_video.mp4        # video  (o --source 0 para cámara, o una carpeta de fotos)
-```
-Necesita `models/deeplabv3plus_288x512.onnx` (no se sube al repo; se exporta en el notebook 03 y queda en `VialVision/models` de Drive).
-En pantalla: máscaras por clase, etiqueta con confianza, FPS y latencia en vivo. Teclas: `q` salir, `p`/espacio pausa, `,` y `.` velocidad del video (también la barra `vel`; `--vel-video 0.25|0.5|1|2|4|max`), `+`/`-` umbral de
-confianza, `m` máscaras, `a` ver también las de baja confianza, `s` captura. Mediciones y casos límite: `docs/fase4_rendimiento.md`.
-Prueba automática de casos límite: `python scripts/probar_casos_limite.py`.
+- **Modelo:** DeepLabV3+ con encoder MobileNetV2 (`segmentation_models_pytorch`), entrada **288×512**, 4.38 M parámetros, 17.5 MB, exportado a **ONNX** y ejecutado con ONNX Runtime en CPU.
+- **Por qué DeepLabV3+ y no U-Net** (experimento propio, mismas particiones y semilla): calidad equivalente (mIoU de daños en test 0.586 vs. 0.592 a 512×512) y ~3× más rápido en CPU (U-Net: 4.4 FPS en la laptop de la demo). `docs/comparacion_modelos.md`.
+- **Por qué 288×512 y no 512×512:** a 512×512 sostenía ~8.7 FPS en la laptop (la CPU baja su frecuencia al calentarse); reentrenado a 288×512 sostiene 13.0 FPS con −0.038 de mIoU de daños en test. `docs/fase4_rendimiento.md`.
+- **Por qué ONNX:** 1.2–1.9× más rápido que PyTorch en CPU con el mismo resultado (mismo argmax en el 100 % de los píxeles). Tabla de latencia antes/después en `docs/robustez_y_despliegue.md`.
+- **Detección válida:** una clase cuenta si ocupa ≥ 0.5 % del cuadro y su confianza media es ≥ 0.70 (ajustable); además debe persistir 3 cuadros y no repetirse (misma clase a < 15 m y < 20 s). `reductor` se marca para revisión humana (confunde alcantarillas).
 
-## Registro con ubicación y dashboard (Fase 5)
-```
-# (pyserial solo si usas un GPS por USB: pip install pyserial)
-python app/run.py --source mi_video.mp4 --registrar --gps sim          # registra detecciones válidas
-python dashboard/mapa.py                                               # genera registros/mapa.html + mapa_estatico.png
-python dashboard/servidor.py                                           # dashboard EN VIVO: http://localhost:8765
-```
-- **Detección válida:** confianza media ≥ 0.70 y área ≥ 0.5 % (`--conf`, `--min-area`); además debe persistir 3 cuadros inferidos y no repetirse (misma clase a < 15 m y < 20 s).
-- **Ubicación (`--gps`):** `sim` (ruta de demostración, aproximada), `archivo:ruta.gpx|csv`, `windows` (ubicación del propio Windows, gratis, sin clave), `serial:COM3[@9600]` (GPS USB, NMEA) o `fijo`. Si falla, cae a una ubicación de respaldo; el CSV dice cuál se usó (`gps_fuente`). La demo nunca depende de señal en interiores.
-- **Salida:** `registros/detecciones.csv` con `id, timestamp, t_video_s, lat, lon, gps_fuente, clase, confianza, area_pct, revisar, cuadro, captura, modelo, fuente_video` y capturas en `registros/capturas/` (`--sin-capturas` para no guardarlas).
-- **Dashboard (`dashboard/servidor.py`):** solo se ve el mapa; la barra «VialVision» (con flecha) despliega el panel con resumen por tipo, lista de registros y botones. **Iniciar rastreo en vivo** pide permiso de cámara y GPS al navegador y registra lo que detecte (mismo modelo, filtro de confianza, persistencia y deduplicación que la app; guarda en `registros/detecciones.csv` con `gps_fuente = navegador`). Solo escucha en `127.0.0.1`. Cámara y GPS del navegador exigen abrirlo por `http://localhost` (por eso hay servidor).
-- **Mapa de solo lectura (`dashboard/mapa.py`):** genera `registros/mapa.html` (mismo diseño, sin rastreo) + `mapa_estatico.png` de respaldo; `--excluir 3,7` omite ids; `--sin-internet` omite el mapa base. Sin Folium ni CDN.
-- **Quitar / restaurar / descargar:** «Quitar este registro» (en cada punto o en la lista), «Quitar todos», «Restaurar» y «Descargar CSV» (baja solo los que no quitaste; el CSV original no cambia).
-- **Favicon y logo:** `dashboard/favicon.png` se usa en la pestaña del navegador y en el espacio «LOGO» de la barra.
-- Pruebas: `python scripts/probar_fase5.py` (32 verificaciones, sin cámara) y `python scripts/probar_dashboard.py` (servidor y rastreo en vivo con cuadros simulados).
+## 5. Resultados principales
+Modelo final: DeepLabV3+ MobileNetV2 288×512. Métricas por clase (IoU), no exactitud global (el 88 % de los píxeles es fondo).
 
-## Resultados (modelo final: DeepLabV3+ MobileNetV2, 288×512)
 | Medida | Valor |
 |---|---|
-| mIoU de daños, val / test (IRD, 165 imágenes) | 0.612 / 0.548 |
+| mIoU de daños, val / **test** (IRD, 165 imágenes) | 0.612 / **0.548** |
 | IoU test: grieta long. / transv. / piel / bache / reductor | 0.44 / 0.44 / 0.65 / 0.43 / 0.78 |
+| mIoU de daños por fuente (test): Mobile / Dash / Drone | 0.58 / 0.34 / 0.27 |
 | Guadalajara (51 fotos, fuera de distribución) | 8/31 daños detectados · 1/15 falsas alarmas · 4/5 alcantarillas como `reductor` |
-| Velocidad sostenida en laptop i7-10610U (CPU) | 13.0 FPS (79.7 ms medios, p95 109 ms) |
+| **Velocidad sostenida** (laptop, CPU, ver hardware abajo) | **13.0 FPS** (79.7 ms medios, p95 109 ms) |
 | Tamaño | 4.38 M parámetros · 17.5 MB |
 
-**Limitación principal:** el modelo se entrenó con calles de Bagdad; en Guadalajara pierde muchos daños y confunde alcantarillas con reductores. Es una prueba de concepto con revisión humana obligatoria.
+**Hardware de la medición de FPS:** laptop con Intel Core i7-10610U @ 1.80 GHz (15 W), 32 GB de RAM, Windows 11, Python 3.14, ONNX Runtime 1.32.0 (CPU), sin GPU; 1,500 cuadros sostenidos de extremo a extremo (lectura + preproceso + modelo + posproceso + dibujo), equipo conectado a la corriente.
 
-## Documentación
-`MODEL_CARD.md` · `docs/datasheet.md` · `docs/informe_etico.pdf` · `docs/costos.md` · `docs/robustez_y_despliegue.md` · `docs/defensa.pdf` · `docs/comparacion_modelos.md` · `docs/analisis_errores.md` · `docs/fase4_rendimiento.md`
+Más: curvas de entrenamiento y early stopping (`docs/figuras/deeplabv3plus_288x512_curves.png`), matriz de confusión, `docs/analisis_errores.md` (errores agrupados por causa), `eval/auditoria_subgrupos.ipynb`, `eval/robustez.ipynb` (+ `docs/robustez_resultados.md`), `docs/interpretabilidad.md`, `MODEL_CARD.md`.
 
-### Guía para entender el proyecto
+## 6. Instalar y reproducir (5 comandos)
+Requiere Python 3.10+ y GPU para entrenar (se usó Colab con T4; ver `notebooks/`). El IRD se descarga según `scripts/download_data.md`.
+```bash
+git clone https://github.com/josue-mtz/VialVision_GDL.git && cd VialVision_GDL
+pip install -r requirements.txt
+python src/prepare_data.py --images-root <IRD/images> --masks <IRD/SegmentationClass> --dst data/processed --fraction 0.25
+python src/train.py --proc data/processed --name deeplabv3plus_288x512 --arch deeplabv3plus --encoder mobilenet_v2 --height 288 --width 512 --epochs 30 --ckpt-dir checkpoints/deeplabv3plus_288x512
+python src/export_benchmark.py --names deeplabv3plus_288x512 --ckpt-root checkpoints --models-dir models
+```
+Semilla fija (42) en particiones y entrenamiento. Para solo usar la demo no hace falta entrenar: el modelo `.onnx` (no se sube a git) se genera con el último comando o se copia a `models/`. Los cuadernos de Colab con las corridas ejecutadas están en `notebooks/` y `eval/`.
 
-Consulta [`docs/guia_de_archivos.md`](docs/guia_de_archivos.md) para ver qué hace cada archivo,
-cómo se conectan las fases y el significado de las columnas de `registros/detecciones.csv`.
+## 7. Cómo correr la demo (un comando)
+```bash
+pip install -r requirements-app.txt          # solo numpy, OpenCV y ONNX Runtime (sin GPU, sin PyTorch)
+python app/run.py --source mi_video.mp4 --registrar        # o --source 0 para cámara, o una carpeta de fotos
+```
+En pantalla: máscaras por clase, etiqueta con confianza, FPS y latencia en vivo. Teclas: `q` salir, `p`/espacio pausa, `+`/`-` umbral de confianza, `,` y `.` velocidad del video, `m` máscaras, `a` ver también las de baja confianza, `s` captura. Casos límite probados: `python scripts/probar_casos_limite.py`.
+
+**Dashboard con rastreo en vivo:**
+```bash
+python dashboard/servidor.py                 # abre http://localhost:8765
+```
+Solo se ve el mapa; la barra «VialVision» despliega el panel (resumen por tipo, lista de registros, quitar/restaurar y descargar CSV). **Iniciar rastreo en vivo** pide permiso de cámara y GPS al navegador y registra lo que detecte en `registros/detecciones.csv` (con `gps_fuente = navegador`). Para ver un CSV sin servidor: `python dashboard/mapa.py` → `registros/mapa.html`. Icono de la pestaña y logo: guarda `dashboard/assets/favicon.png`.
+
+**Ubicación (`--gps` en la app):** `sim` (ruta de demostración aproximada), `archivo:ruta.gpx|csv`, `windows` (ubicación del propio Windows), `serial:COM3[@9600]` (GPS USB, NMEA) o `fijo`; si falla cae a una ubicación de respaldo y cada fila declara su fuente. La demo nunca depende de señal en interiores.
+
+**Pruebas automáticas:** `python scripts/probar_fase5.py` (32), `python scripts/probar_dashboard.py` (17) y `python scripts/probar_casos_limite.py` (11).
+
+## 8. Video de respaldo
+Enlace: _(pendiente de agregar)_
+
+## 9. Limitaciones
+- **Cambio de dominio:** entrenado con calles de Bagdad; en 51 fotos de Guadalajara detecta 8 de 31 daños y marca 4 de 5 alcantarillas como `reductor`. Subir el umbral de confianza no lo corrige.
+- **Sesgo por fuente y escala:** rinde mucho peor en Dash y Drone (daños pequeños y lejanos) que en fotos de celular de cerca; `reductor` solo existe en celular.
+- **Etiquetas ruidosas** (~20 %) y un solo anotador; se usó 1/4 del dataset.
+- **No evaluado:** lluvia nocturna, parabrisas sucio, adoquín/empedrado, GPS USB real y cámara y GPS reales en movimiento.
+- El GPS del navegador en una laptop usa Wi-Fi (precisión de decenas de metros). La ruta simulada es aproximada.
+- Es una prueba de concepto: requiere **revisión humana** y datos locales antes de operar. Ética y privacidad: `docs/informe_etico.pdf`.
+
+## 10. Uso de IA generativa y créditos
+- **IA generativa:** se usó **Claude (Anthropic)** como asistente para escribir y depurar código (`src/`, `app/`, `dashboard/`, `scripts/`, cuadernos), generar la documentación y redactar el informe ético y la presentación. Las decisiones del proyecto (6 clases, 1/4 del dataset, MobileNetV2, pesos de clase, qué modelo dejar) son del autor, quien ejecutó los entrenamientos y mediciones en Colab y en su laptop; los resultados reportados salen de esas corridas y de las pruebas automáticas del repositorio.
+- **Datos:** IRD-Dataset (Zenodo, DOI 10.5281/zenodo.21370736); CONCORNET2023 (corrosión en concreto, mexicano) se consideró y se descartó como conjunto de entrenamiento: no tiene estas clases.
+- **Software:** PyTorch, `segmentation_models_pytorch`, albumentations, ONNX / ONNX Runtime, OpenCV, pandas, matplotlib.
+- **Mapas base** del dashboard: © OpenStreetMap contributors y Esri (World Street Map / World Imagery), cargados desde sus servidores.
+
+## Estructura del repositorio
+```
+README.md · MODEL_CARD.md · requirements.txt · requirements-app.txt · LICENSE · .gitignore
+data/        splits.csv, manifiesto, ruta de demostración (no hay imágenes)
+src/         preparación de datos, entrenamiento, evaluación, exportación, robustez, interpretabilidad
+app/         demo en tiempo real (detector, GPS, registro)
+dashboard/   servidor en vivo, mapa de solo lectura, página web (web/) y assets/ (favicon)
+eval/        métricas, auditoría por subgrupos, robustez e interpretabilidad (cuadernos)
+notebooks/   Colab: datos y EDA (00), U-Net (02), comparación (03), resolución final (04)
+docs/        datasheet, caso_sector.pdf, costos, robustez_y_despliegue, informe_etico.pdf,
+             interpretabilidad, defensa.pdf, analisis_errores, comparacion_modelos, fase4_rendimiento, figuras/
+```
+Historial por fases: tags `fase1` … `fase4` y `v1.0-final`.

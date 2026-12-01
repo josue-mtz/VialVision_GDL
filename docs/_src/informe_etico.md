@@ -1,7 +1,7 @@
 ---
 title: "Informe ético — VialVision GDL"
 ---
-Autor: Josué Uriel Martínez Ruíz · Universidad de Guadalajara, CUCEI · v1.0-final
+Autor: Josué Uriel Martínez Ruíz (código 219872726) · CUGDL, Universidad de Guadalajara · v1.0-final
 
 ## 1. Qué hace el sistema y a quién afecta
 Analiza video de la vía pública grabado desde un vehículo municipal y propone puntos con posible daño (baches, grietas, reductores) con su ubicación. Afecta a (a) las personas que aparecen en el video (peatones, conductores), (b) los vecinos de las calles donde se prioriza o no la reparación, y (c) el personal que revisa los puntos.

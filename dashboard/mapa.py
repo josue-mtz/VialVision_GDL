@@ -7,7 +7,7 @@ Dashboard austero (Fase 5): mapa con los daños registrados + resumen por tipo.
     python dashboard/mapa.py --sin-internet                    # sin mapa base (la demo no depende de la red)
 
 Genera: mapa.html (página autónoma, solo lectura: mapa, panel plegable, resumen, lista, quitar/restaurar y descarga de CSV),
-mapa_estatico.png (siempre, sin internet) y resumen_dashboard.json. No necesita Folium.
+resumen_dashboard.json. No necesita Folium ni matplotlib.
 Para rastrear en vivo (cámara + GPS del navegador) usa:  python dashboard/servidor.py
 Los puntos con revisar=1 (por defecto `reductor`) se dibujan con borde punteado: requieren confirmación humana.
 """
@@ -92,38 +92,10 @@ def build_html(df, out_html: Path, csv_dir: Path, sin_internet: bool):
                 shutil.copy2(f, dst / f.name)
 
 
-def static_png(df, res, path: Path):
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-    fig, ax = plt.subplots(figsize=(8, 6))
-    if len(df):
-        for c, g in df.groupby("clase"):
-            rev = g.revisar == 1
-            col = COLORS.get(c, "#666")
-            if (~rev).any():
-                ax.scatter(g.lon[~rev], g.lat[~rev], s=80, c=col, edgecolors="#222", label=f"{c} ({int((~rev).sum())})", zorder=3)
-            if rev.any():
-                ax.scatter(g.lon[rev], g.lat[rev], s=80, facecolors="none", edgecolors=col, linewidths=2,
-                           label=f"{c} por revisar ({int(rev.sum())})", zorder=3)
-        ax.margins(0.12)
-        ax.legend(fontsize=8, loc="upper center", bbox_to_anchor=(0.5, -0.14), ncol=2, frameon=False)
-    ax.ticklabel_format(useOffset=False, style="plain")
-    ax.tick_params(labelsize=8)
-    ax.set_xlabel("longitud"); ax.set_ylabel("latitud"); ax.grid(alpha=.3)
-    fuentes = ", ".join(f"{k}: {v}" for k, v in res["por_fuente_gps"].items())
-    ax.set_title(f"VialVision GDL — {res['total']} daños registrados" + (f"\nubicación: {fuentes}" if fuentes else ""), fontsize=10)
-    plt.tight_layout()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    plt.savefig(path, dpi=110, bbox_inches="tight")
-    plt.close()
-
-
 def main():
     ap = argparse.ArgumentParser(description="Dashboard austero de VialVision GDL")
     ap.add_argument("--csv", default=str(ROOT / "registros" / "detecciones.csv"))
     ap.add_argument("--out", default=None, help="mapa HTML (por defecto, junto al CSV)")
-    ap.add_argument("--png", default=None, help="mapa estático PNG (por defecto, junto al CSV)")
     ap.add_argument("--sin-internet", action="store_true", help="sin mapa base")
     ap.add_argument("--excluir", default="", help="ids a omitir, p. ej. 3,7 (no modifica el CSV)")
     a = ap.parse_args()
@@ -147,14 +119,8 @@ def main():
         print(f"Omitidos del mapa: {sorted(ex)}")
     res = resumen(df)
     out_html = Path(a.out) if a.out else csv_path.parent / "mapa.html"
-    out_png = Path(a.png) if a.png else csv_path.parent / "mapa_estatico.png"
     print(f"Registros: {res['total']} | por clase: " + ", ".join(f"{k} {v['n']}" for k, v in res["por_clase"].items()))
     (csv_path.parent / "resumen_dashboard.json").write_text(json.dumps(res, indent=2, ensure_ascii=False), encoding="utf-8")
-    try:
-        static_png(df, res, out_png)
-        print(f"Mapa estático (sin internet): {out_png}")
-    except Exception as e:
-        print(f"aviso: no se pudo crear el PNG ({e})")
     try:
         build_html(df, out_html, csv_path.parent, a.sin_internet)
         print(f"Mapa interactivo: {out_html}  (ábrelo en el navegador; para rastrear en vivo usa python dashboard/servidor.py)")

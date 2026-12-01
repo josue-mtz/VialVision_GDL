@@ -1,0 +1,95 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Defensa — VialVision GDL</title>
+<style>
+@page{size:13.333in 7.5in;margin:0}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",Arial,sans-serif;color:#0f1b2d}
+.s{width:13.333in;height:7.5in;padding:.5in .65in;page-break-after:always;position:relative;overflow:hidden;background:#fff}
+.s:last-child{page-break-after:auto}
+h1{font-size:34px;margin:0 0 14px;color:#1d4ed8}h2{font-size:30px;margin:0 0 16px;color:#1d4ed8;border-bottom:3px solid #00b4d8;padding-bottom:8px}
+p,li{font-size:18px;line-height:1.38}ul{margin:6px 0;padding-left:24px}li{margin:4px 0}
+.cols{display:flex;gap:28px}.cols>div{flex:1}
+table{border-collapse:collapse;width:100%;font-size:15px}th,td{border:1px solid #cbd5e1;padding:5px 8px;text-align:left}th{background:#eaf1fb}
+code{background:#eef2f7;padding:1px 5px;border-radius:4px;font-size:15px}pre{background:#0f1b2d;color:#e6edf7;padding:12px 16px;border-radius:10px;font-size:16px;line-height:1.5}
+.cover{background:linear-gradient(135deg,#0f1b2d,#1d4ed8);color:#fff;display:flex;flex-direction:column;justify-content:center}
+.cover h1{color:#fff;font-size:54px}.cover p{color:#d7e3fb;font-size:22px}
+img{max-width:100%;border-radius:8px}.foot{position:absolute;bottom:.25in;right:.65in;font-size:12px;color:#7a8aa3}
+.big{font-size:44px;font-weight:800;color:#1d4ed8;line-height:1}.card{background:#f1f6fd;border-radius:12px;padding:12px 16px}
+.warn{background:#fff4e0;border-left:5px solid #f59e0b}.sm p,.sm li{font-size:16px}
+</style></head><body>
+
+<div class="s cover"><h1>VialVision GDL</h1><p>Detección y georreferenciación de daños en el pavimento con visión por computadora</p>
+<p style="margin-top:40px">Josué Uriel Martínez Ruíz · 219872726<br>CUGDL — Universidad de Guadalajara · Proyecto final: sistema de visión por computadora completo</p>
+<p style="font-size:16px">Repositorio: github.com/josue-mtz/VialVision_GDL · tag v1.0-final</p></div>
+
+<div class="s"><h2>1 · Problema y usuario</h2>
+<div class="cols"><div><ul><li><b>Problema:</b> baches y grietas dañan vehículos y causan accidentes; para repararlos primero hay que <b>saber dónde están y de qué tipo</b>.</li>
+<li><b>Usuario:</b> personal de mantenimiento vial del municipio.</li><li><b>Solución:</b> un vehículo con cámara recorre la ciudad; el sistema segmenta el daño en tiempo real, lo registra con ubicación y lo muestra en un mapa.</li>
+<li><b>Es priorización con revisión humana</b>, no sustituye la inspección.</li></ul></div>
+<div class="card"><b>6 clases:</b> fondo, grieta longitudinal, grieta transversal, piel de cocodrilo, bache y reductor.<br><br><b>Tarea:</b> segmentación semántica (IoU por clase).<br><br><b>Meta de tiempo real:</b> ≥ 10 FPS en CPU de laptop.</div></div></div>
+
+<div class="s"><h2>2 · Datos</h2>
+<div class="cols"><div><ul><li><b>IRD-Dataset</b> (Zenodo): calles de <b>Bagdad</b>, 4,352 imágenes, tres fuentes (Dash, Drone, Mobile). Se usa 1/4: <b>1,088</b>.</li>
+<li><b>Partición sin fuga</b>: por celda geográfica de ~200 m (GPS) → 758 / 165 / 165; test no se usa para elegir nada.</li>
+<li><b>Desbalance:</b> grietas ≈ 0.3 % de los píxeles → pesos de clase (tope 10), Dice y aumento.</li>
+<li><b>Calidad de etiquetas:</b> 20 muestras revisadas → ~20 % de error.</li>
+<li><b>Fuera de distribución:</b> 51 fotos propias de Guadalajara (31 con daño, 15 sin daño, 5 con alcantarilla).</li></ul></div>
+<div><img src="../figuras/eda_desbalance.png"></div></div></div>
+
+<div class="s"><h2>3 · Arquitectura y justificación</h2>
+<img src="../figuras/arquitectura.png" style="width:100%;margin-bottom:8px">
+<table><tr><th>Decisión</th><th>Alternativa</th><th>Evidencia propia</th></tr>
+<tr><td>DeepLabV3+ MobileNetV2</td><td>U-Net MobileNetV2</td><td>mIoU test 0.586 vs 0.592; ~3× más rápido en CPU (U-Net 4.4 FPS)</td></tr>
+<tr><td>Entrada 288×512 (reentrenado)</td><td>512×512</td><td>512×512 sostenía 8.7 FPS en la laptop; 288×512 sostiene 13.0 FPS (−0.038 mIoU)</td></tr>
+<tr><td>ONNX Runtime en CPU</td><td>PyTorch</td><td>1.9× más rápido (160→83 ms); mismo resultado en 100 % de los píxeles</td></tr></table></div>
+
+<div class="s"><h2>4 · Entrenamiento (reproducible)</h2>
+<div class="cols"><div><ul class="sm"><li>AdamW, lr 3e-4, coseno, lote 16, 30 épocas, semilla 42, AMP.</li><li>Pérdida: entropía cruzada ponderada + Dice.</li>
+<li>Aumentos: volteo, afín leve, brillo/contraste, color.</li><li><b>Control de sobreajuste:</b> early stopping (paciencia 10) y selección del mejor punto por mIoU de validación: época 27. La pérdida de validación se aplana (~0.5) mientras la de entrenamiento sigue bajando: hay un sobreajuste moderado, por eso se elige por validación.</li></ul></div>
+<div><img src="../figuras/deeplabv3plus_288x512_curves.png"></div></div></div>
+
+<div class="s"><h2>5 · Resultados (modelo final)</h2>
+<div class="cols"><div><div class="big">0.548</div><p>mIoU de daños en test (val 0.612)</p>
+<table><tr><th>Clase</th><th>IoU test</th></tr><tr><td>Grieta longitudinal</td><td>0.44</td></tr><tr><td>Grieta transversal</td><td>0.44</td></tr><tr><td>Piel de cocodrilo</td><td>0.65</td></tr><tr><td>Bache</td><td>0.43</td></tr><tr><td>Reductor</td><td>0.78</td></tr></table></div>
+<div><table><tr><th>Medida</th><th>Valor</th></tr><tr><td>FPS sostenidos (i7-10610U, CPU)</td><td><b>13.0</b> (79.7 ms; p95 109 ms)</td></tr><tr><td>Tamaño del modelo</td><td>17.5 MB · 4.38 M parámetros</td></tr>
+<tr><td>mIoU por fuente (test)</td><td>Mobile 0.58 · Dash 0.34 · Drone 0.27</td></tr><tr><td>Imágenes con daño y IoU = 0</td><td>25 de 155</td></tr><tr><td>Falso daño en 10 imágenes sin daño</td><td>0.00 % del área</td></tr></table>
+<p class="sm" style="font-size:15px">Se reporta IoU por clase, no exactitud: el 88 % de los píxeles es fondo.</p></div></div></div>
+
+<div class="s"><h2>6 · Limitaciones: Guadalajara</h2>
+<div class="cols"><div><div class="card warn"><b>Con 51 fotos de Guadalajara</b> (confianza ≥ 0.70, área ≥ 0.5 %):<ul><li>Daños detectados: <b>8 de 31</b></li><li>Falsas alarmas sin daño: 1 de 15</li><li>Alcantarillas marcadas como <code>reductor</code>: <b>4 de 5</b></li></ul></div>
+<ul><li>Causa principal: <b>cambio de dominio</b> (Bagdad → Guadalajara).</li><li>Subir el umbral no lo arregla (a 0.9 no hay detecciones).</li><li><b>Mitigaciones:</b> revisión humana de <code>reductor</code>, persistencia de 3 cuadros, deduplicación, ubicación con su fuente declarada.</li></ul></div>
+<div><table><tr><th>Foto de Guadalajara con…</th><th>Detectadas</th></tr><tr><td>bache</td><td>6 de 19</td></tr><tr><td>reductor</td><td>2 de 7</td></tr><tr><td>grieta</td><td>0 de 5</td></tr><tr><td>alcantarilla (no es daño)</td><td>4 de 5 marcadas como reductor</td></tr><tr><td>sin daño</td><td>1 de 15 con falsa alarma</td></tr></table><p style="font-size:14px;color:#52627a">Las fotos propias no se publican (privacidad).</p></div></div></div>
+
+<div class="s"><h2>7 · Análisis, robustez e interpretabilidad</h2>
+<ul><li><b>Errores agrupados por causa</b> (`docs/analisis_errores.md`): objetos parecidos (rejillas→reductor), grieta fina, daño pequeño y lejano, confusión bache↔reductor↔piel de cocodrilo, sombras.</li>
+<li><b>Auditoría por subgrupos</b> (`eval/auditoria_subgrupos.ipynb`): brecha Mobile vs. Dash/Drone; <i>reductor</i> solo existe en Mobile.</li>
+<li><b>Robustez</b> (`eval/robustez.ipynb`): brillo, niebla, ruido, desenfoque de movimiento, JPEG y rotación con el motor de la app.</li>
+<li><b>Interpretabilidad</b> (`docs/interpretabilidad.md`): sensibilidad a la oclusión; en qué zonas se apoya el modelo y cuándo mira el contexto en vez del daño.</li>
+<li><b>Casos límite de la app:</b> 11 pruebas automáticas (archivo corrupto, cámara desconectada, umbrales extremos…) sin caídas.</li></ul></div>
+
+<div class="s"><h2>8 · Demo en vivo</h2>
+<div class="cols"><div><pre>python app/run.py --source video.mp4 --registrar</pre>
+<ul><li>Máscaras por clase, etiqueta con confianza, FPS y latencia en pantalla.</li><li>Umbral ajustable (+/−) y velocidad del video (, .).</li><li>Registra en <code>registros/detecciones.csv</code>.</li></ul></div>
+<div><pre>python dashboard/servidor.py</pre>
+<ul><li>Mapa web; «Iniciar rastreo en vivo» pide cámara y GPS al navegador.</li><li>Quitar / restaurar registros y descargar CSV.</li><li>Ubicación con respaldo si no hay GPS.</li></ul></div></div>
+<p><b>Plan B:</b> video de respaldo de 1–2 min con el flujo completo.</p></div>
+
+<div class="s"><h2>9 · Ética y responsabilidad</h2>
+<ul><li><b>Privacidad:</b> capturas opcionales; sin reconocimiento de personas ni placas; fotos propias no publicadas.</li><li><b>Equidad territorial:</b> el modelo podría rendir distinto por zona; por eso no se usa para asignar presupuesto.</li>
+<li><b>Falsos negativos:</b> «no detectó» no significa «sin daño».</li><li><b>Supervisión humana</b> obligatoria antes de actuar; no se usa para sanciones ni conducción.</li><li>Informe completo: <code>docs/informe_etico.pdf</code>.</li></ul></div>
+
+<div class="s"><h2>10 · Conclusiones y siguientes pasos</h2>
+<div class="cols"><div><ul><li>Sistema completo y reproducible: datos validados → modelo → app en tiempo real (13 FPS en CPU) → registro con ubicación → mapa.</li>
+<li>Cumple el requisito de tiempo real con evidencia medida y declara sus límites.</li></ul></div>
+<div class="card"><b>Con más tiempo:</b><ul><li>Etiquetar 20–30 fotos de Guadalajara con máscara y afinar.</li><li>Negativos difíciles (rejillas, banquetas, adoquín).</li><li>Usar todo el IRD y un segundo anotador.</li><li>Desenfoque automático de caras y placas.</li><li>Probar con cámara y GPS reales en movimiento.</li></ul></div></div></div>
+
+<div class="s sm"><h2>Anexo · Preguntas probables</h2>
+<table><tr><th>Pregunta</th><th>Respuesta corta</th></tr>
+<tr><td>¿Por qué es bajo en Guadalajara?</td><td>Entrené con Bagdad: cambio de dominio. Está medido y documentado (8/31).</td></tr>
+<tr><td>¿Por qué no subir el umbral?</td><td>Lo probé: a 0.8 los aciertos bajan a la mitad y a 0.9 no hay detecciones.</td></tr>
+<tr><td>¿Hay fuga entre train y test?</td><td>No: agrupación por celda de ~200 m; test no se usó para elegir nada.</td></tr>
+<tr><td>¿Cómo sé que son ≥ 10 FPS?</td><td>Medido de extremo a extremo, 1,500 cuadros: 13.0 FPS; a 512×512 no cumplía (8.7).</td></tr>
+<tr><td>¿Qué pasa si cambio el umbral de confianza?</td><td>Más umbral → menos falsas alarmas y menos aciertos; menos umbral → lo contrario.</td></tr>
+<tr><td>¿Qué pasa si cambio 288×512 por 512×512?</td><td>+0.038 de mIoU pero ~8.7 FPS sostenidos: no cumple.</td></tr>
+<tr><td>¿Qué pasa sin GPS?</td><td>Usa ubicación de respaldo y el CSV marca <code>gps_fuente</code>.</td></tr>
+<tr><td>¿Cómo se evita duplicar un bache?</td><td>3 cuadros seguidos + misma clase a &lt; 15 m y &lt; 20 s se descarta.</td></tr></table></div>
+</body></html>

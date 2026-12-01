@@ -13,7 +13,7 @@ inspección de calles de Guadalajara a partir de video de un vehículo.
 | Entrenamiento | 30 épocas (mejor: época 27), AdamW lr 3e-4 wd 1e-4, coseno, lote 16, paciencia 10, AMP, semilla 42; pérdida = entropía cruzada con pesos por clase (recortados a 10) + Dice; aumentos: volteo horizontal, afín leve (±5°, escala 0.9–1.1), brillo/contraste, color |
 | Formato de despliegue | ONNX (opset 17) con ONNX Runtime en CPU; paridad con PyTorch verificada (argmax idéntico en 100 % de los píxeles de prueba, diferencia máx. ~3e-5) |
 | Archivos | `models/deeplabv3plus_288x512.onnx` (no se sube a git; se exporta con `notebooks/03` y `04`); código en `src/` y `app/` |
-| Versión | v1.0-final · autor: Josué Uriel Martínez Ruíz (Universidad de Guadalajara, CUCEI) |
+| Versión | v1.0-final · autor: Josué Uriel Martínez Ruíz (código 219872726 · CUGDL, Universidad de Guadalajara) |
 
 ## 2. Uso previsto
 - **Uso previsto:** herramienta de **priorización asistida**: un vehículo municipal graba su recorrido, el sistema propone puntos con posible daño (clase, confianza, ubicación, captura) y una **persona revisa** antes de enviar una cuadrilla o registrar el daño.

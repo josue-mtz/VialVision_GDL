@@ -11,7 +11,7 @@
 | Software | **$0** | Python, PyTorch, ONNX Runtime, OpenCV, mapa propio en HTML: código abierto |
 | Almacenamiento | **$0** | Google Drive (cuenta de 400 GB ya existente) y GitHub gratuito |
 | Equipo de cómputo local | ya disponible | Laptop del autor (Intel Core i7-10610U, 32 GB) |
-| Tiempo de trabajo | [COMPLETAR: horas del autor] | Principal costo real de un proyecto estudiantil |
+| Tiempo de trabajo | no se monetiza | Es el principal costo real de un proyecto estudiantil; no se incluye en la comparación |
 
 ## 2. Costo de despliegue por vehículo (estimado)
 El sistema corre **sin GPU** en una CPU de laptop: 13 FPS sostenidos con la entrada de 288×512 en el equipo medido.
@@ -30,9 +30,9 @@ El sistema corre **sin GPU** en una CPU de laptop: 13 FPS sostenidos con la entr
 ## 3. Costos recurrentes (por año, estimados)
 | Concepto | Estimación | Nota |
 |---|---|---|
-| Revisión humana de los registros | [COMPLETAR: horas/semana × costo por hora] | Es el costo principal: cada punto, sobre todo `reductor`, se confirma antes de actuar |
+| Revisión humana de los registros | depende del número de puntos por km | Es el costo principal de operar: cada punto, sobre todo `reductor`, se confirma antes de actuar (ver fórmula de la sección 4) |
 | Mantenimiento y actualización del modelo | 1–2 sesiones de reentrenamiento/año en Colab (≈ $0 a $250 MXN/mes si se usa plan de pago) | Re-etiquetar fotos locales cuesta horas de persona |
-| Dashboard | $0 | El mapa es un archivo HTML estático; se abre en el navegador, sin servidor |
+| Dashboard | $0 | Servidor local de Python (`dashboard/servidor.py`) y una página HTML; no requiere hosting ni licencias |
 | Conectividad | $0 – bajo | La detección funciona sin internet; el mapa base de OpenStreetMap necesita red (hay modo sin internet) |
 | Electricidad | despreciable | Alimentación del vehículo |
 | Reposición de hardware | 15–25 % del costo de hardware/año | Vibración, calor y polvo en vehículo |

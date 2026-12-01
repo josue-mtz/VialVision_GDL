@@ -1,7 +1,9 @@
 # Datasheet — VialVision GDL
 
+Autor: Josué Uriel Martínez Ruíz (código 219872726) · CUGDL, Universidad de Guadalajara
+
 ## IRD-Dataset (entrenamiento principal)
-- Fuente: Zenodo, DOI 10.5281/zenodo.21370736 (licencia: ver `data/raw/ird/LICENSE.txt`)
+- Fuente: Zenodo, DOI 10.5281/zenodo.21370736 (la licencia es la que declara el registro de Zenodo y se incluye en `LICENSE.txt` de la descarga; en este proyecto se usa solo con fines académicos y **no se redistribuyen las imágenes**: el repositorio contiene únicamente el manifiesto y las particiones)
 - **Dominio real:** calles de Bagdad, Irak (no México). Fuentes: Dashcam, Drone, Mobile.
   Es una limitación de dominio conocida; se mide en Fase 3 con fotos de Guadalajara (OOD).
 - Imágenes usadas: 1088 = 25% del dataset (submuestreo estratificado por fuente y has_mask, seed=42, por limitaciones de tiempo/cómputo; manifiesto oficial: 4,352; con máscara: 988;
@@ -33,6 +35,29 @@ Test no se usa para elegir hiperparámetros.
 
 Estrategia ante desbalance: pesos de clase `1/ln(1.02+freq)` (`docs/class_weights.json`),
 augmentation, y reportar IoU por clase (nunca solo accuracy).
+
+## Por qué se eligió este conjunto (selección justificada)
+- **Encaja con la tarea:** el IRD trae **máscaras por píxel** de las mismas 6 clases del proyecto (fondo, grieta longitudinal, grieta transversal, piel de cocodrilo, bache y reductor), lo que permite medir IoU y calcular el área del daño.
+- **Encaja con el usuario:** una de sus tres fuentes es **cámara en vehículo (Dash)**, parecida a la del vehículo municipal que usaría el sistema; las otras dos (Drone y celular) aportan variedad de escala y ángulo.
+- **Tamaño manejable:** 4,352 imágenes en total (se usa 1/4 = 1,088 por límites de cómputo gratuito).
+- **Alternativas revisadas:** CONCORNET2023 es mexicano pero de corrosión en concreto (no tiene estas clases ni baches), por eso no se usó para entrenar.
+- **Límite que se declara:** las imágenes son de Bagdad, no de Guadalajara. Para medir ese cambio de dominio se capturaron 51 fotos propias de Guadalajara (conjunto fuera de distribución, más abajo).
+- **Licencia y uso:** ver arriba (Zenodo). No se redistribuyen imágenes.
+
+## Origen y proceso de etiquetado
+- **Origen de las imágenes:** capturas en calles de Bagdad con tres tipos de cámara (Dash, Drone, Mobile) y GPS por imagen (`data/ird_manifest.csv`).
+- **Etiquetado:** las máscaras vienen con el dataset (formato VOC `SegmentationClass`, `labelmap.txt`); el proceso de anotación original lo describen sus autores en la publicación del dataset y aquí no se modificó. En este proyecto **solo se convirtieron** a PNG indexado (`src/prepare_data.py`).
+- **Control de calidad propio:** revisión manual de 20 máscaras (sección siguiente): 0 incorrectas, 8 parciales, error estimado 20 %.
+- **Sin datos personales identificables propios:** las imágenes del IRD no se redistribuyen; las 51 fotos de Guadalajara no se publican (carpeta `fotos/` ignorada por git).
+
+## Representación por subgrupo (fuente de captura)
+| Fuente | Imágenes usadas | % del total | Train / Val / Test | Con máscara | Clases presentes en test (imágenes) |
+|---|---|---|---|---|---|
+| Dash (cámara en vehículo) | 251 | 23.1 % | 175 / 38 / 38 | 80 % | grieta long. 24 · transv. 15 · piel 5 · bache 2 · reductor 0 |
+| Drone | 541 | 49.7 % | 377 / 82 / 82 | 95 % | grieta long. 1 · transv. 5 · piel 70 · bache 11 · reductor 0 |
+| Mobile (celular) | 296 | 27.2 % | 206 / 45 / 45 | 92 % | grieta long. 8 · transv. 13 · piel 14 · bache 10 · reductor 9 |
+
+**Lectura:** *reductor* solo existe en Mobile; en Drone domina la piel de cocodrilo; Dash (la más parecida a la aplicación) tiene pocos baches. El rendimiento por subgrupo está en `eval/auditoria_subgrupos.ipynb` (mIoU de daños en test: Mobile 0.58, Dash 0.34, Drone 0.27).
 
 ## Revisión manual de etiquetas
 - Revisadas: 20  | mal: 0  | parciales: 8
