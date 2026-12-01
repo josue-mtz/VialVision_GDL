@@ -30,7 +30,7 @@ pip install -r requirements-app.txt
 python app/run.py --source mi_video.mp4        # video  (o --source 0 para cámara, o una carpeta de fotos)
 ```
 Necesita `models/deeplabv3plus_288x512.onnx` (no se sube al repo; se exporta en el notebook 03 y queda en `VialVision/models` de Drive).
-En pantalla: máscaras por clase, etiqueta con confianza, FPS y latencia en vivo. Teclas: `q` salir, `p` pausa, `+`/`-` umbral de
+En pantalla: máscaras por clase, etiqueta con confianza, FPS y latencia en vivo. Teclas: `q` salir, `p`/espacio pausa, `,` y `.` velocidad del video (también la barra `vel`; `--vel-video 0.25|0.5|1|2|4|max`), `+`/`-` umbral de
 confianza, `m` máscaras, `a` ver también las de baja confianza, `s` captura. Mediciones y casos límite: `docs/fase4_rendimiento.md`.
 Prueba automática de casos límite: `python scripts/probar_casos_limite.py`.
 
@@ -41,9 +41,9 @@ python app/run.py --source mi_video.mp4 --registrar --gps sim          # registr
 python dashboard/mapa.py                                               # genera registros/mapa.html + mapa_estatico.png
 ```
 - **Detección válida:** confianza media ≥ 0.70 y área ≥ 0.5 % (`--conf`, `--min-area`); además debe persistir 3 cuadros inferidos y no repetirse (misma clase a < 15 m y < 20 s).
-- **Ubicación (`--gps`):** `sim` (ruta de demostración, aproximada), `archivo:ruta.gpx|csv`, `serial:COM3[@9600]` (NMEA) o `fijo`. Si falla, cae a una ubicación de respaldo; el CSV dice cuál se usó (`gps_fuente`). La demo nunca depende de señal en interiores.
+- **Ubicación (`--gps`):** `sim` (ruta de demostración, aproximada), `archivo:ruta.gpx|csv`, `windows` (ubicación del propio Windows, gratis, sin clave), `serial:COM3[@9600]` (GPS USB, NMEA) o `fijo`. Si falla, cae a una ubicación de respaldo; el CSV dice cuál se usó (`gps_fuente`). La demo nunca depende de señal en interiores.
 - **Salida:** `registros/detecciones.csv` con `id, timestamp, t_video_s, lat, lon, gps_fuente, clase, confianza, area_pct, revisar, cuadro, captura, modelo, fuente_video` y capturas en `registros/capturas/` (`--sin-capturas` para no guardarlas).
-- **Dashboard:** mapa Folium por clase con resumen; `--sin-internet` omite el mapa base; siempre se genera una imagen estática de respaldo.
+- **Dashboard:** mapa Folium por clase con resumen; botón «Quitar este registro» en cada punto, «Quitar todos», «Restaurar» y «Descargar CSV» (depurado, sin los quitados; el CSV original no cambia); `--excluir 3,7` omite ids desde la línea de comandos; `--sin-internet` omite el mapa base; siempre se genera una imagen estática de respaldo.
 - Pruebas: `python scripts/probar_fase5.py` (32 verificaciones, sin cámara).
 - Video de respaldo: ver `docs/guion_video_respaldo.md`. Enlace: _[pegar enlace de Drive]_
 
@@ -60,3 +60,8 @@ python dashboard/mapa.py                                               # genera 
 
 ## Documentación
 `MODEL_CARD.md` · `docs/datasheet.md` · `docs/informe_etico.pdf` · `docs/costos.md` · `docs/robustez_y_despliegue.md` · `docs/defensa.pdf` · `docs/comparacion_modelos.md` · `docs/analisis_errores.md` · `docs/fase4_rendimiento.md`
+
+### Guía para entender el proyecto
+
+Consulta [`docs/guia_de_archivos.md`](docs/guia_de_archivos.md) para ver qué hace cada archivo,
+cómo se conectan las fases y el significado de las columnas de `registros/detecciones.csv`.

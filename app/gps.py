@@ -224,6 +224,53 @@ class SerialGPS:
             pass
 
 
+class WindowsGPS:
+    """Ubicación del propio Windows (servicio de ubicación: Wi-Fi/GPS integrado). Gratis y sin clave de API.
+    Usa PowerShell + System.Device.Location. Precisión típica: decenas de metros (no sirve para saber en qué carril vas).
+    Requiere: Configuración > Privacidad > Ubicación activada. `cmd` solo se usa en pruebas."""
+
+    PS = ("Add-Type -AssemblyName System.Device; "
+          "$w = New-Object System.Device.Location.GeoCoordinateWatcher([System.Device.Location.GeoPositionAccuracy]::High); "
+          "$w.Start(); $ci=[Globalization.CultureInfo]::InvariantCulture; "
+          "while($true){ Start-Sleep -Seconds 1; $l=$w.Position.Location; "
+          "if(-not $l.IsUnknown){ [Console]::Out.WriteLine($l.Latitude.ToString($ci)+','+$l.Longitude.ToString($ci)); [Console]::Out.Flush() } }")
+
+    def __init__(self, stale_s=5.0, cmd=None):
+        import subprocess
+        cmd = cmd or ["powershell", "-NoProfile", "-NonInteractive", "-Command", self.PS]
+        try:
+            self.proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+        except Exception as e:
+            raise RuntimeError(f"no se pudo iniciar PowerShell (¿no es Windows?): {e}") from e
+        self.stale_s, self._last, self._stop = stale_s, None, False
+        self._th = threading.Thread(target=self._loop, daemon=True)
+        self._th.start()
+
+    def _loop(self):
+        for line in self.proc.stdout:
+            if self._stop:
+                break
+            try:
+                la, lo = line.strip().split(",")
+                la, lo = float(la), float(lo)
+            except ValueError:
+                continue
+            if -90 <= la <= 90 and -180 <= lo <= 180:
+                self._last = (la, lo, time.time())
+
+    def fix(self, t=None) -> Fix:
+        if self._last and time.time() - self._last[2] <= self.stale_s:
+            return Fix(self._last[0], self._last[1], "windows", True)
+        return Fix(None, None, "windows", False)
+
+    def close(self):
+        self._stop = True
+        try:
+            self.proc.kill()
+        except Exception:
+            pass
+
+
 class GPSManager:
     def __init__(self, primary, fallback):
         self.primary, self.fallback = primary, fallback
@@ -263,7 +310,9 @@ def build_gps(spec="sim", ruta=None, speed_kmh=25.0, fallback="fijo", lat=DEFAUL
         if low.startswith("serial:"):
             port, _, baud = s.split(":", 1)[1].partition("@")
             return SerialGPS(port, int(baud) if baud else 9600)
-        raise ValueError(f"proveedor de GPS desconocido: {s} (usa sim | fijo | archivo:RUTA | serial:COM3)")
+        if low == "windows":
+            return WindowsGPS()
+        raise ValueError(f"proveedor de GPS desconocido: {s} (usa sim | fijo | archivo:RUTA | serial:COM3 | windows)")
 
     try:
         primary = make(spec)
@@ -272,7 +321,7 @@ def build_gps(spec="sim", ruta=None, speed_kmh=25.0, fallback="fijo", lat=DEFAUL
         primary = None
     try:
         fb = make(fallback, True) if fallback else fixed
-        if isinstance(fb, SerialGPS):
+        if isinstance(fb, (SerialGPS, WindowsGPS)):
             fb = fixed
     except Exception as e:
         log(f"aviso: respaldo '{fallback}' no disponible ({e}). Se usan coordenadas fijas.")

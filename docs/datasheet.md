@@ -47,7 +47,7 @@ augmentation, y reportar IoU por clase (nunca solo accuracy).
 - **Qué es:** 51 fotos tomadas por el autor en calles de Guadalajara (`docs/ood_etiquetas.csv`): 31 con daño (19 con bache, 7 con reductor, 5 con grieta), 15 sin daño y 5 con alcantarilla/rejilla (distractor).
 - **Etiquetado:** a nivel de imagen (¿qué clase de daño aparece?), por una sola persona; **sin máscaras**, por eso solo sirve para medir aciertos y falsas alarmas, no IoU.
 - **Uso:** exclusivamente evaluación; nunca entra al entrenamiento ni a la elección de hiperparámetros.
-- **Privacidad:** las fotos originales **no** se publican en el repo (carpeta `mis_fotos/` ignorada). Antes de compartirlas, revisar que no aparezcan rostros ni placas legibles. Nota: estuvieron brevemente versionadas en el historial de git del repositorio público; si contienen personas o placas, reescribir el historial o hacer el repositorio privado.
+- **Privacidad:** las fotos originales **no** se publican en el repo (carpeta `fotos/` ignorada). Antes de compartirlas, revisar que no aparezcan rostros ni placas legibles. Nota: estuvieron brevemente versionadas en el historial de git del repositorio público; si contienen personas o placas, reescribir el historial o hacer el repositorio privado.
 - **Limitación:** 51 fotos es una muestra pequeña; los porcentajes tienen mucha incertidumbre (p. ej. 8/31 ≈ 26 %, intervalo amplio).
 
 ## Nota de versión (modelo final)

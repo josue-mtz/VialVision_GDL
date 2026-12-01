@@ -5,9 +5,9 @@ VialVision GDL — Fase 4: motor de inferencia en tiempo real (video o cámara),
 UN SOLO COMANDO (desde la raíz del repo):
     python app/run.py --source mi_video.mp4          # video
     python app/run.py --source 0                     # cámara web (0, 1, ...)
-    python app/run.py --source mis_fotos/            # carpeta de imágenes (como secuencia)
+    python app/run.py --source fotos/            # carpeta de imágenes (como secuencia)
 
-Teclas:  q/ESC salir · p pausa · +/- umbral de confianza ±5 % · m máscaras · a ver también las de baja confianza
+Teclas:  q/ESC salir · p o espacio pausa · , y . velocidad del video (más lento / más rápido) · +/- umbral de confianza ±5 % · m máscaras · a ver también las de baja confianza
          s captura de pantalla (eval/capturas/)  · barras "conf %" y "area x0.1%" en la ventana.
 
 Medición de rendimiento sin ventana (para documentar el hardware):
@@ -311,6 +311,9 @@ class Worker(threading.Thread):
 
 
 # ============================================================ HUD
+SPEEDS = ["0.25", "0.5", "1", "2", "4", "max"]          # velocidades de reproducción de video (x del ritmo original)
+
+
 def put(img, text, org, color=(255, 255, 255), scale=0.55, thick=1):
     """Texto con contorno negro. El contorno se hace con copias desplazadas (mismo grosor) para que
     el ancho del texto no cambie: con un grosor distinto OpenCV 5 espacia diferente las letras."""
@@ -428,11 +431,14 @@ def parse():
     ap.add_argument("--reconnect-seconds", type=float, default=10.0, help="cuánto reintentar si la cámara se desconecta")
     ap.add_argument("--hardware", default="", help='texto para documentar el equipo, p.ej. "Intel Core i7-10610U, 32 GB, Windows 11"')
     ap.add_argument("--stats", default=None, help="ruta del JSON de estadísticas (por defecto solo en --benchmark)")
+    ap.add_argument("--vel-video", default="max", choices=["0.25", "0.5", "1", "2", "4", "max"],
+                    help="velocidad inicial de reproducción de un archivo de video (x1 = ritmo original; max = lo más rápido que se pueda). "
+                         "En la ventana: teclas , (más lento) y . (más rápido), o la barra 'vel'")
     ap.add_argument("--show-all", action="store_true", help="dibujar también clases bajo el umbral (marcadas '(baja)')")
     g = ap.add_argument_group("Fase 5: ubicación y registro")
     g.add_argument("--registrar", action="store_true", help="guarda en CSV cada detección válida con su ubicación")
     g.add_argument("--registro", default=str(ROOT / "registros" / "detecciones.csv"), help="CSV de salida (las capturas van a registros/capturas/)")
-    g.add_argument("--gps", default="sim", help="sim | fijo | archivo:RUTA.gpx/.csv | serial:COM3[@9600]")
+    g.add_argument("--gps", default="sim", help="sim | fijo | windows | archivo:RUTA.gpx/.csv | serial:COM3[@9600]")
     g.add_argument("--gps-respaldo", default="fijo", help="si el GPS no responde: fijo | sim")
     g.add_argument("--ruta", default=str(ROOT / "data" / "ruta_demo_gdl.csv"), help="ruta para --gps sim")
     g.add_argument("--velocidad", type=float, default=25.0, help="km/h de la ruta simulada")
@@ -487,9 +493,20 @@ def main():
 
     # ---- ventana (si no hay pantalla, seguimos sin ventana)
     show = not a.no_display
+    speed_idx = SPEEDS.index(a.vel_video)
+    deadline = None                                    # ritmo de reproducción (solo archivos de video con ventana)
+    pace = src.kind == "file"
+
+    def speed_set(i):
+        nonlocal speed_idx, deadline
+        speed_idx = max(0, min(len(SPEEDS) - 1, int(i)))
+        deadline = None
     if show:
         try:
             cv2.namedWindow(WIN, cv2.WINDOW_NORMAL)
+            if src.kind == "file":
+                cv2.createTrackbar("vel 0=x.25 5=max", WIN, SPEEDS.index(a.vel_video), len(SPEEDS) - 1,
+                                   lambda v: speed_set(v))
             cv2.createTrackbar("conf %", WIN, int(round(a.conf * 100)), 100, lambda v: setattr(det, "conf", v / 100))
             cv2.createTrackbar("area x0.1%", WIN, int(round(a.min_area * 10)), 100,
                                lambda v: setattr(det, "min_area", v / 10))
@@ -595,8 +612,18 @@ def main():
                     writer.write(out)
 
             if show:
+                if pace and SPEEDS[speed_idx] != "max":
+                    put(out, f"vel x{SPEEDS[speed_idx]}", (out.shape[1] - 110, 22), (255, 255, 255), 0.55)
+                elif pace:
+                    put(out, "vel max", (out.shape[1] - 110, 22), (255, 255, 255), 0.55)
                 cv2.imshow(WIN, out)
-                k = cv2.waitKey(1) & 0xFF
+                wait_ms = 1
+                if pace and SPEEDS[speed_idx] != "max":              # sostiene el ritmo original del video (x velocidad)
+                    now = time.perf_counter()
+                    period = 1.0 / (vfps * float(SPEEDS[speed_idx]))
+                    deadline = (now if deadline is None or now - deadline > period else deadline) + period
+                    wait_ms = max(1, int((deadline - now) * 1000))
+                k = cv2.waitKey(wait_ms) & 0xFF
                 while True:
                     if k in (27, ord("q")):
                         end_reason = "usuario"
@@ -617,8 +644,16 @@ def main():
                         p = ROOT / "eval" / "capturas" / f"captura_{int(time.time())}_{shot_n}.png"
                         cv2.imwrite(str(p), out)
                         log(f"  captura guardada: {p}")
-                    elif k == ord("p"):
+                    elif k in (ord("p"), ord(" ")):
                         paused = not paused
+                        deadline = None
+                    elif k in (ord(","), ord(".")) and pace:
+                        speed_idx = max(0, min(len(SPEEDS) - 1, speed_idx + (1 if k == ord(".") else -1)))
+                        deadline = None
+                        try:
+                            cv2.setTrackbarPos("vel 0=x.25 5=max", WIN, speed_idx)
+                        except cv2.error:
+                            pass
                     if not paused:
                         break
                     cv2.imshow(WIN, hud(out.copy(), fps, lat_ms, infer_ms, det, hw_text, paused=True,
