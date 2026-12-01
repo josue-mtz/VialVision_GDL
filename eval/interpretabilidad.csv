@@ -1,0 +1,6 @@
+imagen,contexto,clase_explicada,confianza,area_pct,region_referencia,importancia_dentro_region,area_region,concentracion
+Mobile_0233.jpg,real: grieta_longitudinal,piel_cocodrilo,0.91,51.97,real,0.214,0.276,0.77
+Mobile_0056.jpg,real: grieta_transversal,grieta_transversal,0.871,2.66,real,0.065,0.024,2.73
+Mobile_0295.jpg,real: piel_cocodrilo,piel_cocodrilo,0.964,94.11,real,0.919,0.955,0.96
+Mobile_0688.jpg,real: bache,bache,0.961,34.39,real,0.442,0.35,1.26
+Mobile_1052.jpg,real: reductor,reductor,0.981,28.12,real,0.564,0.27,2.08
