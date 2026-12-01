@@ -49,6 +49,7 @@ Más: curvas de entrenamiento y early stopping (`docs/figuras/deeplabv3plus_288x
 
 ## 6. Instalar y reproducir (5 comandos)
 Requiere Python 3.11+ y GPU para entrenar (se usó Colab con T4; ver `notebooks/`). El IRD se descarga según `scripts/download_data.md`.
+`requirements.txt` configura el índice oficial de PyTorch para instalar sus ruedas CPU fijadas junto con las demás dependencias.
 ```bash
 git clone https://github.com/josue-mtz/VialVision_GDL.git && cd VialVision_GDL
 pip install -r requirements.txt
@@ -88,7 +89,9 @@ Enlace: _(pendiente de agregar)_
 - Es una prueba de concepto: requiere **revisión humana** y datos locales antes de operar. Ética y privacidad: `docs/informe_etico.pdf`.
 
 ## 10. Uso de IA generativa y créditos
-- **IA generativa:** se usó **Claude (Anthropic)** como asistente para escribir y depurar código (`src/`, `app/`, `dashboard/`, `scripts/`, cuadernos), generar la documentación y redactar el informe ético y la presentación. Las decisiones del proyecto (6 clases, 1/4 del dataset, MobileNetV2, pesos de clase, qué modelo dejar) son del autor, quien ejecutó los entrenamientos y mediciones en Colab y en su laptop; los resultados reportados salen de esas corridas y de las pruebas automáticas del repositorio.
+- **IA generativa:** se usó **Claude (Anthropic)** como asistente para agilizar y depurar código (`src/`, `app/`, `dashboard/`, `scripts/`, cuadernos), cotejar métricas y como juez y una guía durante el proyecto, pero las decisiones del proyecto (6 clases, 1/4 del dataset, MobileNetV2, pesos de clase, qué modelo dejar) son mias, como tambien el diseño tambien quien ejecutó los entrenamientos y mediciones en Colab y en su laptop; los resultados reportados salen de esas corridas y de las pruebas automáticas del repositorio, que se registraron y en los diferente documentaciòn realizada.
+- **Trabajos relacionados y atribución:**
+Existen sistemas similares de detección de daño vial, como los de ciudades como Chicago, RoadBotics y Street Bump (Boston) y el trabajo de Maeda et al. (2018) con celulares. Este proyecto no copia código de ninguno: usa el IRD-Dataset (CC BY 4.0, DOI 10.5281/zenodo.21370736) con un modelo entrenado por mí y se diferencia en el registro con GPS y el dashboard en vivo.
 - **Datos:** IRD-Dataset (Zenodo, DOI 10.5281/zenodo.21370736); CONCORNET2023 (corrosión en concreto, mexicano) se consideró y se descartó como conjunto de entrenamiento: no tiene estas clases.
 - **Software:** PyTorch, `segmentation_models_pytorch`, albumentations, ONNX / ONNX Runtime, OpenCV, pandas, matplotlib.
 - **Mapas base** del dashboard: © OpenStreetMap contributors y Esri (World Street Map / World Imagery), cargados desde sus servidores.
