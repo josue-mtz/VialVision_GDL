@@ -1,0 +1,43 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage{estilo}
+\begin{document}
+\titulo{Informe ético}{VialVision GDL · v1.0-final}
+
+\section{Qué hace el sistema y a quién afecta}
+Analiza video de la vía pública grabado desde un vehículo municipal y propone puntos con posible daño (baches, grietas, reductores) con su ubicación. Afecta a (a) las personas que aparecen en el video, (b) los vecinos de las calles donde se prioriza o no la reparación y (c) el personal que revisa los puntos.
+
+\section{Riesgos y medidas}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries\raggedright}p{2.7cm}YY}
+\toprule
+Riesgo & Medida en el proyecto & Pendiente \\ \midrule
+Privacidad de personas y placas & Capturas opcionales (\cod{--sin-capturas}), solo del cuadro con detección; el modelo no identifica personas & Desenfoque de caras y placas; retención máxima de 30 días; acceso restringido \\
+Fotos propias en repositorio público & Las 51 fotos de Guadalajara ya no se rastrean ni se suben & Revisar rostros/placas; si los hay, reescribir historial o repo privado \\
+Sesgo de datos (cambio de dominio) & Entrenado con Bagdad; en Guadalajara detecta 8 de 31 daños y 4 de 5 alcantarillas salen como \cod{reductor}. Revisión humana y confianza $\ge 0.70$ & Afinar con datos locales etiquetados \\
+Inequidad territorial & No se usa para asignar presupuesto; es herramienta de priorización & Medir desempeño por zona antes de un uso real \\
+Falsos positivos & Persistencia de 3 cuadros, deduplicación, columna \cod{revisar} & Medir tasa de confirmación en piloto \\
+Falsos negativos & El sistema solo \emph{agrega} puntos a revisar; no detectar no significa que la calle esté bien & No usarlo como única fuente; mantener reportes ciudadanos \\
+Vigilancia o uso distinto & Solo se guarda clase, ubicación y hora; no se reconocen personas ni placas & Política escrita de uso y auditoría de accesos \\
+Seguridad vial & Para revisión posterior o de un acompañante; sin alertas al conductor & Operación con dos personas \\
+Ubicación simulada vs.\ real & Columna \cod{gps\_fuente} en cada registro & Mostrar la fuente más visible en el mapa \\
+Calidad de etiquetas & $\sim$20\,\% de error estimado, un solo anotador; se reporta como incertidumbre & Segunda persona que revise \\
+\bottomrule
+\end{tabularx}
+\normalsize
+
+\section{Supervisión humana}
+Ninguna acción (enviar cuadrilla, sancionar, asignar recursos) debe ejecutarse solo con la salida del modelo. Una persona confirma cada punto; para \cod{reductor} es obligatorio (80\,\% de falsas alarmas en rejillas en la muestra local). Descartar un punto debe poder hacerse y conviene guardarlo para reentrenar.
+
+\section{Transparencia y rendición de cuentas}
+\begin{itemize}
+\item Se publican código, ficha de datos y ficha del modelo con sus fallas, incluida la comparación dentro y fuera de distribución.
+\item Cada registro conserva versión del modelo, fuente de video y fuente de ubicación.
+\item Responsable: la dependencia que lo opere; en este proyecto académico, el autor.
+\end{itemize}
+
+\section{Datos personales y marco legal}
+Las imágenes de la vía pública pueden contener datos personales (rostros, placas). En México aplican las normas de protección de datos personales en posesión de sujetos obligados y de particulares, y los avisos de privacidad correspondientes. \textbf{Esta sección es orientativa y no es asesoría legal}: antes de un uso real con un municipio debe validarse con el área jurídica y la unidad de transparencia (aviso de privacidad, finalidad, plazo de conservación, permisos para grabar).
+
+\section{Conclusión}
+El proyecto es una prueba de concepto académica. Su valor ético depende de usarlo como apoyo a la decisión humana, con datos locales, con privacidad por diseño y midiendo si beneficia por igual a todas las zonas de la ciudad.
+\end{document}

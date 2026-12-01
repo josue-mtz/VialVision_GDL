@@ -1,0 +1,22 @@
+\ProvidesPackage{estilo}
+\RequirePackage[utf8]{inputenc}
+\RequirePackage[T1]{fontenc}
+\RequirePackage{lmodern,microtype}
+\RequirePackage[margin=2.3cm]{geometry}
+\RequirePackage{booktabs,tabularx,array,enumitem,xcolor,fancyhdr,titlesec}
+\RequirePackage[hidelinks]{hyperref}
+\definecolor{azul}{HTML}{1F4E79}
+\renewcommand{\contentsname}{Contenido}
+\renewcommand{\tablename}{Tabla}
+\titleformat{\section}{\large\bfseries\color{azul}}{\thesection.}{0.6em}{}
+\setlist{itemsep=2pt,topsep=4pt}
+\renewcommand{\arraystretch}{1.25}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\small\textcolor{gray}{VialVision GDL}}
+\fancyhead[R]{\small\textcolor{gray}{Josué U. Martínez Ruíz · 219872726}}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\newcommand{\titulo}[2]{\begin{center}{\LARGE\bfseries\color{azul}#1}\\[4pt]{\large #2}\\[6pt]
+{\small Josué Uriel Martínez Ruíz (código 219872726) · CUGDL, Universidad de Guadalajara}\end{center}\vspace{4pt}}
+\newcommand{\cod}[1]{\texttt{\small #1}}

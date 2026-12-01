@@ -1,0 +1,45 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage{estilo}
+\begin{document}
+\titulo{Caso del sector}{Mantenimiento vial municipal}
+
+\section{Sector y problema}
+\textbf{Sector:} servicios públicos municipales, en particular el mantenimiento de la vía pública (bacheo y rehabilitación de pavimento) en Guadalajara.
+
+\textbf{Problema:} baches, grietas y piel de cocodrilo dañan vehículos, ponen en riesgo a motociclistas y ciclistas, y el deterioro se encarece si no se atiende a tiempo. Antes de reparar hay que saber \emph{dónde} está el daño y \emph{de qué tipo}. Ese levantamiento depende de reportes ciudadanos y recorridos manuales (descripción del proceso actual: hipótesis de trabajo por validar con el área responsable).
+
+\section{Usuarios y decisiones}
+\begin{tabularx}{\textwidth}{>{\bfseries\raggedright}p{3.6cm}YY}
+\toprule
+Usuario & Qué necesita & Decisión que apoya \\ \midrule
+Personal de inspección y mantenimiento & Lista con ubicación, tipo y foto de los daños de un recorrido & A qué puntos enviar cuadrilla y en qué orden \\
+Conductor o acompañante & Que el sistema funcione sin intervención & Ninguna: solo graba y registra \\
+Responsable de obras públicas & Resumen por tipo de daño y un mapa & Qué zonas revisar primero (con inspección en sitio) \\
+\bottomrule
+\end{tabularx}
+
+\section{Cómo encaja VialVision GDL}
+Un vehículo municipal con cámara recorre la ciudad; el sistema detecta y clasifica el daño en tiempo real ($\ge 10$ FPS en laptop sin GPU), registra cada hallazgo con hora, ubicación, tipo, confianza y captura, y lo muestra en un mapa web. Es una herramienta de priorización con revisión humana, no un sustituto de la inspección.
+
+\section{Requisitos del caso y cómo se atendieron}
+\begin{tabularx}{\textwidth}{>{\raggedright}p{5cm}Y}
+\toprule
+Requisito & Cómo se atendió \\ \midrule
+Funcionar sin servidores ni GPU & ONNX Runtime en CPU: 13.0 FPS sostenidos en una laptop i7-10610U \\
+Dar ubicación aunque el GPS falle & Cadena de respaldo y campo \cod{gps\_fuente} en cada registro \\
+No inundar al revisor de duplicados & Persistencia de 3 cuadros y deduplicación por clase, 15 m y 20 s \\
+No actuar sobre falsas alarmas & Confianza $\ge 0.70$, bandera \cod{revisar} en \cod{reductor}, revisión humana \\
+Proteger a las personas filmadas & Capturas opcionales, acceso restringido, plazo de conservación propuesto (informe ético) \\
+\bottomrule
+\end{tabularx}
+
+\section{Criterios de éxito en un piloto real}
+\begin{itemize}
+\item \textbf{Calidad:} proporción de puntos que la persona revisora confirma (meta por definir con el municipio) y de daños conocidos que el sistema encuentra.
+\item \textbf{Eficiencia:} costo por km revisado frente al método actual (fórmula en \cod{docs/costos.md}).
+\item \textbf{Equidad:} desempeño similar en todas las zonas y pavimentos (hoy \textbf{no está medido}).
+\end{itemize}
+
+\section{Límites del caso presentado}
+El modelo se entrenó con calles de Bagdad y se midió con 51 fotos propias de Guadalajara: detectó 8 de 31 daños y confundió 4 de 5 alcantarillas con reductores. El proyecto demuestra el flujo completo (detección, registro con ubicación y mapa) y \textbf{no está listo para operar sin datos locales ni revisión humana}. No se ha validado con personal municipal.
+\end{document}

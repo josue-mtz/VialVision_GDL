@@ -1,0 +1,194 @@
+\documentclass[aspectratio=43,10pt]{beamer}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usetheme{Berlin}
+\usepackage{booktabs,tikz,hyperref}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric}
+\definecolor{azul}{HTML}{3333B2}
+\definecolor{claro}{HTML}{E8F0F8}
+\definecolor{rojo}{HTML}{C0392B}
+\setbeamercolor{alerted text}{fg=rojo}
+\setbeamertemplate{navigation symbols}{}
+\hypersetup{colorlinks=true,urlcolor=azul,linkcolor=azul}
+\renewcommand{\figurename}{Figura}
+\renewcommand{\arraystretch}{1.3}
+\newcommand{\gran}[2]{\begin{minipage}{0.31\textwidth}\centering{\fontsize{24}{26}\selectfont\bfseries\color{azul}#1}\\[2pt]{\small #2}\end{minipage}}
+\tikzset{caja/.style={draw=azul,fill=claro,rounded corners=3pt,thick,minimum height=1.25cm,minimum width=2.6cm,align=center,font=\small},
+ flecha/.style={-{Stealth[length=2.5mm]},thick,azul}}
+\title{VialVision GDL}
+\subtitle{Detección y georreferenciación de daño vial}
+\author{Josué Uriel Martínez Ruíz · 219872726}
+\institute{CUGDL, Universidad de Guadalajara}
+\titlegraphic{}
+\date{Diciembre 2026}
+\begin{document}
+\maketitle
+
+\section{Problema}
+\begin{frame}{1. Problema y usuario}
+\textbf{Problema:} baches y grietas dañan vehículos y causan accidentes; para repararlos primero hay que saber \alert{dónde} están y \alert{de qué tipo}. Hoy depende de reportes ciudadanos y recorridos manuales.
+\medskip
+\begin{itemize}
+\item \textbf{Usuario:} personal de mantenimiento vial del municipio (Guadalajara)
+\item \textbf{Entrada:} video de una cámara en un vehículo, con GPS
+\item \textbf{Salida:} tabla CSV y mapa web de puntos a revisar (clase, hora, ubicación, confianza, captura)
+\item \textbf{Decisión que apoya:} a qué puntos enviar una cuadrilla y en qué orden
+\item Es una herramienta de \textbf{priorización}: siempre confirma una persona
+\end{itemize}
+\end{frame}
+
+\section{Datos}
+\begin{frame}{2. Datos}
+\centering\vspace{0.3em}
+\gran{1,088}{imágenes (758 / 165 / 165)}\hfill
+\gran{6}{clases}\hfill
+\gran{$\sim$20\%}{error estimado en etiquetas}
+\vspace{1em}\raggedright\footnotesize
+\begin{itemize}
+\item \textbf{Dataset:} IRD (Bagdad), tres fuentes: Dash, Drone y Mobile; uso 1/4 por cómputo gratuito de Colab
+\item \textbf{Clases:} fondo, grieta longitudinal, grieta transversal, piel de cocodrilo, bache, reductor
+\item \textbf{Partición por celda geográfica} ($\sim$200 m): ninguna zona aparece en dos splits (sin fuga)
+\item \textbf{Desbalance:} el 88\% de los píxeles es fondo; las grietas son $\sim$0.3\%. Por eso se usa mIoU y no exactitud
+\item \textbf{Prueba local:} 51 fotos propias de Guadalajara (no se publican por privacidad)
+\end{itemize}
+\end{frame}
+
+\section{Sistema}
+\begin{frame}{3. Arquitectura del sistema}
+\centering
+\begin{tikzpicture}[node distance=0.5cm and 0.7cm,caja/.append style={minimum width=2.9cm,font=\footnotesize}]
+\node[caja] (v) {Video / cámara};
+\node[caja,right=of v] (l) {Hilo lector};
+\node[caja,right=of l] (i) {Hilo de inferencia\\\scriptsize 288$\times$512 + ONNX};
+\node[caja,below=0.9cm of i] (f) {Filtro válido\\\scriptsize área $\ge$0.5\%, conf. $\ge$0.70};
+\node[caja,left=of f] (r) {Registrador\\\scriptsize 3 cuadros, dedup 15 m/20 s};
+\node[caja,left=of r] (g) {GPS con respaldo\\\scriptsize \texttt{gps\_fuente}};
+\node[caja,below=0.9cm of r] (c) {CSV + capturas};
+\node[caja,right=of c] (d) {Dashboard web\\\scriptsize mapa y resumen};
+\draw[flecha](v)--(l);\draw[flecha](l)--(i);\draw[flecha](i)--(f);
+\draw[flecha](f)--(r);\draw[flecha](g)--(r);\draw[flecha](r)--(c);\draw[flecha](c)--(d);
+\end{tikzpicture}
+\vspace{0.5em}
+
+\raggedright\small
+\textbf{Modelo:} DeepLabV3+ con MobileNetV2 (4.4 M parámetros, 17.5 MB) $\rightarrow$ \textbf{ONNX Runtime en CPU}, sin GPU ni servidores.
+\end{frame}
+
+\begin{frame}[t]{4. Por qué esta arquitectura}
+\footnotesize\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}p{2.8cm}p{2.2cm}p{5.4cm}@{}}
+\toprule
+Decisión & Alternativa & Razón (con evidencia) \\ \midrule
+Segmentación & Cajas (YOLO) & El dataset trae máscaras; el área filtra falsos positivos \\
+DeepLabV3+ & U-Net & Misma calidad (0.586 vs 0.592) y $\sim$3$\times$ más rápido en CPU (4.4 FPS la U-Net) \\
+MobileNetV2 & ResNet & Debe correr en tiempo real en CPU \\
+288$\times$512 & 512$\times$512 & 512 sostenía 8.7 FPS; 288$\times$512 sostiene 13.0 (costo $-$0.038 mIoU) \\
+Pesos de clase $\le$10 + Dice & Sin recortar & Las grietas son raras; sin recortar es inestable \\
+ONNX Runtime & PyTorch & Sin dependencias pesadas; mismo argmax en 100\% \\
+\bottomrule
+\end{tabular}
+\end{frame}
+
+\section{Resultados}
+\begin{frame}{5. Resultados}
+\centering\vspace{0.2em}
+\gran{0.548}{mIoU de daños en test (val 0.612)}\hfill
+\gran{13 FPS}{sostenidos, laptop i7 sin GPU}\hfill
+\gran{17.5MB}{modelo ONNX}
+\vspace{1em}
+
+\footnotesize
+\begin{tabular}{@{}lccccc|ccc@{}}
+\toprule
+IoU & Long. & Trans. & Piel & Bache & Red. & Mob. & Dash & Drone \\ \midrule
+ & 0.44 & 0.44 & 0.65 & 0.43 & 0.78 & 0.58 & 0.34 & 0.27 \\
+\bottomrule
+\end{tabular}
+
+\medskip\raggedright
+Latencia media 79.7 ms (p95 109.2 ms). 25 de 155 imágenes con daño tienen IoU = 0 (casi todas Drone: vista aérea).
+\end{frame}
+
+\begin{frame}{6. Robustez: ¿qué tanto aguanta?}
+\centering\small
+\begin{tabular}{@{}llcc@{}}
+\toprule
+Perturbación & Severidad & mIoU & Cambio \\ \midrule
+Limpia & -- & 0.548 & -- \\
+Brillo bajo (noche) & $\times$0.3 & 0.459 & $-$0.089 \\
+Niebla & 60\% & 0.435 & $-$0.113 \\
+Compresión JPEG & calidad 10 & 0.441 & $-$0.107 \\
+Ruido gaussiano & $\sigma$ 25 & 0.471 & $-$0.077 \\
+Rotación de cámara & 10° & 0.542 & $-$0.006 \\
+\alert{Desenfoque de movimiento} & \alert{21 px} & \alert{0.303} & \alert{$-$0.245} \\
+\bottomrule
+\end{tabular}
+
+\medskip\raggedright
+\textbf{Peor caso:} movimiento (vehículo rápido o cámara trepidando). \textbf{0 falsas alarmas} en imágenes sin daño en todas las condiciones. Interpretabilidad (oclusión): en 3 de 5 ejemplos la atención se concentra en el daño real.
+\end{frame}
+
+\begin{frame}{7. Límite: fuera de distribución (Guadalajara)}
+\centering\vspace{0.2em}
+\gran{8 / 31}{daños detectados}\hfill
+\gran{4 / 5}{alcantarillas $\to$ reductor}\hfill
+\gran{1 / 15}{falsa alarma sin daño}
+\vspace{1em}
+
+\raggedright\small
+\begin{itemize}
+\item Bache 6/19, reductor 2/7, grietas 0/5
+\item \textbf{Causa:} cambio de dominio (asfalto, cámaras y fondos distintos a Bagdad)
+\item Subir el umbral no ayuda: con 0.8 los aciertos bajan a la mitad
+\item \textbf{Mitigación:} revisión humana, bandera \texttt{revisar} en reductor, afinar con datos locales
+\end{itemize}
+\end{frame}
+
+\section{Demo}
+\begin{frame}{Demostración}
+\centering\vspace{1.2em}
+{\huge\bfseries\color{azul} Demostración}\\[1.2em]
+{\large Video de la demo en Google Drive:}\\[0.6em]
+\href{https://drive.google.com/drive/folders/1VIbtL9ZHCHZed-fjfmigsDO1aaJ4C_20?usp=sharing}{\large\underline{Abrir carpeta de la demostración}}\\[1.2em]
+\small\texttt{python app/run.py --source video.mp4 --registrar --gps windows}
+\end{frame}
+
+\section{Cierre}
+\begin{frame}{8. Ética y responsabilidad}
+\small
+\begin{tabular}{@{}p{3.2cm}p{7cm}@{}}
+\toprule
+\textbf{Riesgo} & \textbf{Medida} \\ \midrule
+Privacidad (rostros, placas) & Capturas opcionales, no se identifican personas; propuesto: desenfoque y retención de 30 días \\
+Sesgo de dominio / equidad & Datos de Bagdad; medir desempeño por zona antes de usarlo; no asigna presupuesto \\
+Falsos positivos / negativos & Persistencia, dedup, \texttt{revisar}; no detectar $\neq$ calle sana \\
+Vigilancia y seguridad vial & Solo clase, hora y ubicación; uso con acompañante, sin alertas al conductor \\
+Ubicación simulada & Columna \texttt{gps\_fuente} en cada registro \\
+\bottomrule
+\end{tabular}
+
+\medskip Una persona confirma cada punto. Marco legal orientativo, no es asesoría legal.
+\end{frame}
+
+\begin{frame}{9. Conclusiones}
+\begin{itemize}
+\item \textbf{Logrado:} flujo completo (detectar, registrar con GPS, mapa en vivo) a 13 FPS en CPU
+\item \textbf{Honesto:} mIoU 0.548 y solo 8/31 daños en Guadalajara; el modelo es prueba de concepto
+\item \textbf{Frágil ante} desenfoque de movimiento; no genera falsas alarmas en imágenes sin daño
+\item \textbf{Siguiente paso:} etiquetar datos locales, medir por zona, piloto con personal municipal
+\end{itemize}
+\vfill\centering\Large\textbf{Gracias} \quad \small github.com/josue-mtz/VialVision\_GDL
+\end{frame}
+
+\appendix
+\begin{frame}{Anexo: preguntas probables}
+\small
+\begin{itemize}
+\item \textbf{¿Por qué mIoU?} El 88\% de los píxeles es fondo; todo-fondo daría 88\% de exactitud.
+\item \textbf{¿Hay fuga train/test?} No: celdas geográficas de $\sim$200 m en un solo split; test no se usó para elegir hiperparámetros.
+\item \textbf{¿Cómo sé que cumple 10 FPS?} Medido de extremo a extremo: 13.0 FPS en 1,500 cuadros.
+\item \textbf{¿Y sin GPS?} Cadena de respaldo (simulado, archivo, serie, Windows, navegador, fijo) con \texttt{gps\_fuente}.
+\item \textbf{¿Etiquetas confiables?} Revisé 20: 0 mal, 8 parciales ($\sim$20\% de error); un solo anotador.
+\end{itemize}
+\end{frame}
+\end{document}
