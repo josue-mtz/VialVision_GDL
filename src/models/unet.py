@@ -1,0 +1,1 @@
+"""Módulo vacío: la U-Net se instancia con segmentation_models_pytorch en src/train.py."""

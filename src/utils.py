@@ -1,4 +1,4 @@
-"""Métricas y utilidades."""
+"""Métricas para comparar las etiquetas reales con las predicciones por píxel."""
 import numpy as np
 
 
@@ -24,12 +24,13 @@ def compute_iou(preds, targets, num_classes, ignore_index=-1):
 
 
 def compute_miou(ious):
+    """Promedia los IoU definidos e ignora clases cuyo valor sea NaN."""
     valid = ious[~np.isnan(ious)]
     return float(valid.mean()) if len(valid) else 0.0
 
 
 def confusion_matrix(preds, targets, num_classes):
-    """Matriz de confusión (num_classes, num_classes). Filas=real, cols=pred."""
+    """Cuenta píxeles por clase real/predicha; filas=real, columnas=predicción."""
     cm = np.zeros((num_classes, num_classes), dtype=np.int64)
     for t, p in zip(targets.reshape(-1), preds.reshape(-1)):
         if 0 <= t < num_classes and 0 <= p < num_classes:

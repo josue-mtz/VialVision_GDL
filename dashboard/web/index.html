@@ -115,6 +115,7 @@ body.live #chip{display:block}
 </style>
 </head>
 <body>
+<!-- El mapa ocupa la pantalla completa; los controles se superponen sobre este contenedor. -->
 <div id="map">
   <div id="tiles"></div>
   <div id="pins"></div>
@@ -122,6 +123,7 @@ body.live #chip{display:block}
   <div id="popup" class="card"><div class="arrow"></div><div class="in" id="pop-in"></div></div>
 </div>
 
+<!-- Identidad del dashboard y panel plegable con resumen, registros y acciones. -->
 <div id="brand" class="card" title="Abrir / cerrar panel">
   <div id="logo"><img id="logo-img" alt=""><span>LOGO</span></div>
   <b>VialVision</b><i id="live-dot"></i>
@@ -149,6 +151,7 @@ body.live #chip{display:block}
   </div>
 </div>
 
+<!-- Controles de zoom, capa cartográfica, ubicación del usuario y estado del rastreo. -->
 <div id="zoom" class="card"><button id="zin" aria-label="Acercar">+</button><button id="zout" aria-label="Alejar">−</button></div>
 <div id="base" class="card"><button data-b="osm">Calles</button><button data-b="esri">Esri</button><button data-b="sat">Satélite</button></div>
 <div id="attr"></div>
@@ -156,9 +159,11 @@ body.live #chip{display:block}
 <div id="chip" class="card"></div>
 <div id="toasts"></div>
 
+<!-- La página puede recibir registros iniciales desde mapa.py o desde servidor.py. -->
 <script>/*VV_BOOT*/</script>
 <script>
 "use strict";
+// Etiquetas, colores y columnas que comparte la interfaz con los registros CSV.
 const COLORS={grieta_longitudinal:"#ff2d2d",grieta_transversal:"#ff8a00",piel_cocodrilo:"#ffd000",bache:"#0a7cff",reductor:"#b730f2"};
 const NAMES={grieta_longitudinal:"Grieta longitudinal",grieta_transversal:"Grieta transversal",piel_cocodrilo:"Piel de cocodrilo",bache:"Bache",reductor:"Reductor"};
 const ORDER=Object.keys(COLORS);
@@ -173,12 +178,14 @@ const BASES={
   sat:{url:"https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",attr:"Tiles © Esri, Maxar, Earthstar Geographics",max:19},
   none:{url:"",attr:"Sin mapa base",max:19}
 };
+// Helpers de presentación: selección DOM, escape HTML, nombre legible y color por clase.
 const $=s=>document.querySelector(s);
 const esc=t=>String(t==null?"":t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pretty=c=>NAMES[c]||String(c).replace(/_/g," ");
 const col=c=>COLORS[c]||"#64748b";
 
 /* ============================ estado ============================ */
+// BOOT contiene los datos iniciales. Los conjuntos controlan ocultar o quitar puntos solo en la vista.
 let records=(BOOT.rows||[]).map(norm);
 const removed=new Set(), hiddenCls=new Set();
 let base=(BOOT.sinMapa?"none":(FILE?"esri":"osm"));
@@ -187,6 +194,7 @@ const alive=()=>records.filter(r=>!removed.has(r.id));
 const shown=r=>!removed.has(r.id)&&!hiddenCls.has(r.clase);
 
 /* ============================ mapa propio (Web Mercator) ============================ */
+// Las coordenadas geográficas se proyectan a píxeles de mosaico para dibujar y mover el mapa.
 const TS=256, view={lat:20.6769,lon:-103.3471,z:13,w:innerWidth,h:innerHeight};
 const mapEl=$("#map"), tilesEl=$("#tiles"), pinsEl=$("#pins");
 const proj=(lat,lon,z)=>{const s=TS*2**z,sn=Math.sin(lat*Math.PI/180);return [(lon+180)/360*s,(0.5-Math.log((1+sn)/(1-sn))/(4*Math.PI))*s];};
@@ -194,6 +202,7 @@ const unproj=(x,y,z)=>{const s=TS*2**z,n=Math.PI-2*Math.PI*y/s;return [180/Math.
 function toScreen(lat,lon){const [cx,cy]=proj(view.lat,view.lon,view.z),[x,y]=proj(lat,lon,view.z);return [x-cx+view.w/2,y-cy+view.h/2];}
 const clampZ=z=>Math.max(2,Math.min(BASES[base].max||19,z));
 let tileMap=new Map(), raf=0, selId=null;
+// Actualiza los mosaicos visibles, los marcadores, la posición del usuario y la ventana emergente.
 function render(){raf=0;
   view.w=mapEl.clientWidth;view.h=mapEl.clientHeight;
   const b=BASES[base], tz=Math.max(0,Math.min(b.max,Math.round(view.z))), sc=2**(view.z-tz), size=TS*sc;
@@ -221,11 +230,15 @@ function render(){raf=0;
   placePop();
   $("#attr").textContent=b.attr;
 }
+// Agrupa varios cambios de vista en un solo repintado del navegador.
 const redraw=()=>{if(!raf)raf=requestAnimationFrame(render);};
+// Mantiene el punto bajo el cursor en la misma ubicación de pantalla al cambiar el zoom.
 function zoomAt(nz,px,py){nz=clampZ(nz);const [cx,cy]=proj(view.lat,view.lon,view.z);
   const wx=cx+(px-view.w/2), wy=cy+(py-view.h/2), [lat,lon]=unproj(wx,wy,view.z);
   view.z=nz;const [nx,ny]=proj(lat,lon,nz);const [la,lo]=unproj(nx-(px-view.w/2),ny-(py-view.h/2),nz);view.lat=la;view.lon=lo;redraw();}
+// Centra el mapa en una coordenada y, opcionalmente, cambia la escala.
 function flyTo(lat,lon,z){view.lat=lat;view.lon=lon;if(z)view.z=clampZ(z);redraw();}
+// Encuadra todos los registros válidos ajustando centro y zoom al tamaño de la ventana.
 function fit(list){list=list.filter(r=>isFinite(r.lat)&&isFinite(r.lon));
   if(!list.length)return;
   const la=list.map(r=>r.lat),lo=list.map(r=>r.lon),a=[Math.min(...la),Math.min(...lo),Math.max(...la),Math.max(...lo)];
@@ -233,6 +246,7 @@ function fit(list){list=list.filter(r=>isFinite(r.lat)&&isFinite(r.lon));
   if(list.length===1||(a[2]-a[0]<1e-5&&a[3]-a[1]<1e-5)){view.z=17;}
   else{let z=18;const W=view.w-120,H=view.h-160;for(;z>2;z-=.25){const p=proj(a[2],a[1],z),q=proj(a[0],a[3],z);if(Math.abs(q[0]-p[0])<W&&Math.abs(q[1]-p[1])<H)break;}view.z=z;}
   redraw();}
+// Los eventos de puntero permiten arrastrar, acercar y alejar sin una biblioteca de mapas.
 let drag=null,moved=false;
 mapEl.addEventListener("pointerdown",e=>{if(e.target.closest("#popup"))return;drag={x:e.clientX,y:e.clientY};moved=false;mapEl.setPointerCapture(e.pointerId);mapEl.classList.add("drag");});
 mapEl.addEventListener("pointermove",e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>3)moved=true;
@@ -249,6 +263,7 @@ document.querySelectorAll("#base button").forEach(b=>{
 function paintBase(){document.querySelectorAll("#base button").forEach(b=>b.classList.toggle("on",b.dataset.b===base));}
 
 /* ============================ ventana de un registro ============================ */
+// Construye la ficha emergente de un punto con sus métricas, origen GPS y captura opcional.
 function openPop(id){const r=records.find(x=>x.id===id);if(!r)return;selId=id;
   const c=col(r.clase), dark=r.clase==="piel_cocodrilo";
   let when=r.timestamp?new Date(r.timestamp):null;when=when&&!isNaN(when)?when.toLocaleString("es-MX",{dateStyle:"medium",timeStyle:"medium"}):esc(r.timestamp||"");
@@ -267,17 +282,21 @@ function openPop(id){const r=records.find(x=>x.id===id);if(!r)return;selId=id;
   const [sx,sy]=toScreen(r.lat,r.lon);                       // que la ventana quepa completa en pantalla
   if(sy<view.h*.6||sy>view.h-40||sx<150||sx>view.w-150){const [mx,my]=proj(r.lat,r.lon,view.z),[la,lo]=unproj(mx,my-.18*view.h,view.z);view.lat=la;view.lon=lo;}
   placePop();redraw();}
+// Cierra la ficha o la recoloca junto a su punto si este sigue visible.
 function closePop(){selId=null;$("#popup").style.display="none";redraw();}
 function placePop(){if(selId==null)return;const r=records.find(x=>x.id===selId);if(!r||!shown(r)){$("#popup").style.display="none";return;}
   const [x,y]=toScreen(r.lat,r.lon),p=$("#popup");p.style.display="block";p.style.left=x+"px";p.style.top=y+"px";}
+// En modo servidor las capturas se solicitan al mismo servidor; en modo estático son rutas locales.
 const captUrl=p=>SERVER?"/"+p.replace(/^\/+/,""):p;
 window.closePop=closePop;window.removeRec=removeRec;
 
 /* ============================ quitar / restaurar / descargar ============================ */
+// Quitar y restaurar solo cambian la vista; no editan el CSV original del servidor.
 function removeRec(id){removed.add(id);if(selId===id)closePop();refresh();}
 $("#btn-clear").onclick=()=>{records.forEach(r=>removed.add(r.id));closePop();refresh();};
 $("#btn-restore").onclick=()=>{removed.clear();refresh();};
 $("#btn-csv").onclick=()=>{
+  // Escapa campos CSV y descarga solo los registros que permanecen visibles en la lista.
   const q=v=>{v=v==null?"":String(v);return /[",\n\r]/.test(v)?'"'+v.split('"').join('""')+'"':v;};
   const cols=FIELDS.filter(f=>records.some(r=>f in r));
   const lines=[cols.join(",")].concat(alive().map(r=>cols.map(f=>q(r[f])).join(",")));
@@ -286,6 +305,7 @@ $("#btn-csv").onclick=()=>{
   toast("CSV descargado ("+alive().length+" registros)","ok");};
 
 /* ============================ panel ============================ */
+// Vuelve a dibujar conteos, filtros por clase, fuentes GPS y lista de registros.
 function refresh(){
   const live=alive();$("#badge").textContent=live.length;
   const by={};live.forEach(r=>{(by[r.clase]=by[r.clase]||{n:0,c:0}).n++;by[r.clase].c+=r.confianza;});
@@ -303,6 +323,7 @@ function refresh(){
   redraw();}
 $("#brand").onclick=()=>{const o=!$("#drawer").classList.contains("open");$("#drawer").classList.toggle("open",o);$("#brand").classList.toggle("open",o);};
 
+// Muestra avisos temporales de éxito o error en la interfaz.
 function toast(msg,kind){const t=document.createElement("div");t.className="toast "+(kind||"");t.textContent=msg;$("#toasts").appendChild(t);setTimeout(()=>t.remove(),kind==="err"?7000:3500);}
 window.toast=toast;
 
@@ -311,7 +332,9 @@ let me=null, live=null;
 const liveBtn=$("#btn-live");
 if(!SERVER){liveBtn.disabled=true;$("#live-note").innerHTML="Para rastrear en vivo abre el panel con <b>python dashboard/servidor.py</b> (este archivo es solo lectura).";$("#live-note").classList.add("warn");}
 liveBtn.onclick=()=>live?stopLive():startLive();
+// Centraliza solicitudes API y convierte respuestas HTTP o errores JSON en excepciones.
 async function api(path,opt){const r=await fetch(path,opt);let j={};try{j=await r.json();}catch(e){}if(!r.ok||j.error)throw new Error(j.error||("HTTP "+r.status));return j;}
+// Pide permisos, valida el modelo del servidor, activa cámara/GPS y comienza el envío de cuadros.
 async function startLive(){
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){toast("Este navegador no permite cámara aquí. Abre http://localhost:"+(location.port||8765),"err");return;}
   liveBtn.disabled=true;
@@ -333,6 +356,7 @@ async function startLive(){
   liveBtn.disabled=false;liveBtn.classList.remove("primary");liveBtn.classList.add("stop");$("#live-txt").textContent="Detener rastreo";
   $("#live-note").textContent="Rastreando: se registra solo lo que supere el umbral de confianza.";
   toast("Rastreo iniciado","ok");loopLive();}
+// Reduce cada cuadro de cámara, lo envía al detector y añade al mapa las detecciones nuevas.
 async function loopLive(){
   const L=live,v=$("#vid"),cv=document.createElement("canvas"),ctx=cv.getContext("2d");let ema=0;
   while(!L.stop){
@@ -352,23 +376,29 @@ async function loopLive(){
     }catch(e){if(L.stop)break;toast("Se perdió la conexión con el servidor: "+e.message,"err");stopLive();break;}
     paintChip();
   }}
+// Actualiza la etiqueta fija con GPS, FPS, conteo y resultado más reciente.
 function paintChip(){if(!live)return;
   const g=live.lastGps?`GPS ±${Math.round(live.acc)} m`:`ubicación de respaldo (${esc(live.gpsErr||"esperando GPS")})`;
   $("#chip").innerHTML=`<b>Rastreando</b> · ${g} · ${live.fps.toFixed(1)} FPS · ${live.n} nuevo(s) · ${esc(live.det)}`;}
+// Detiene la cámara y el observador GPS local y limpia la posición del usuario.
 function cleanupLive(){if(!live)return;live.stop=true;try{live.stream.getTracks().forEach(t=>t.stop());}catch(e){}
   if(live.gpsId!=null&&navigator.geolocation)navigator.geolocation.clearWatch(live.gpsId);live=null;me=null;$("#me").style.display="none";}
+// Finaliza la sesión en el servidor y restaura el botón y los mensajes del panel.
 async function stopLive(){const n=live?live.n:0;cleanupLive();document.body.classList.remove("live");$("#vid").srcObject=null;
   try{await api("/api/sesion",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({accion:"stop"})});}catch(e){}
   liveBtn.classList.add("primary");liveBtn.classList.remove("stop");$("#live-txt").textContent="Iniciar rastreo en vivo";
   $("#live-note").textContent="Pide permiso de cámara y GPS y registra solo lo que detecte.";
   toast("Rastreo detenido · "+n+" registro(s) nuevo(s) guardados en el CSV","ok");redraw();}
+// Si se cierra la pestaña durante una sesión, avisa al servidor para detener el registro.
 addEventListener("beforeunload",()=>{if(live&&navigator.sendBeacon)navigator.sendBeacon("/api/sesion",new Blob([JSON.stringify({accion:"stop"})],{type:"application/json"}));});
 
 /* ============================ arranque ============================ */
+// El servidor entrega la página de entrada; también se intenta usar el favicon como logo.
 (async function(){
   $("#logo-img").src="/favicon.png";
   $("#logo").classList.add("has");
 })();
+// Carga los registros del servidor en modo dinámico o usa las filas incrustadas en modo estático.
 async function load(){
   if(SERVER){try{const j=await api("/api/registros");records=j.rows.map(norm);}catch(e){toast("No se pudieron leer los registros: "+e.message,"err");}}
   paintBase();refresh();

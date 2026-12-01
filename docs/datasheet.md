@@ -1,6 +1,6 @@
 # Datasheet — VialVision GDL
 
-Autor: Josué Uriel Martínez Ruíz (código 219872726) · CUGDL, Universidad de Guadalajara
+Autor: Josué Uriel Martínez Ruíz (código 219872726) · Centro Universitario de Guadalajara (CUGDL), Universidad de Guadalajara
 
 ## IRD-Dataset (entrenamiento principal)
 - Fuente: Zenodo, DOI [10.5281/zenodo.21370736](https://doi.org/10.5281/zenodo.21370736). Licencia: **Creative Commons Attribution 4.0 International (CC BY 4.0)**, según los metadatos de Zenodo y el `LICENSE.txt` del dataset. Requiere atribución a sus autores y enlazar la licencia; ver [texto de la licencia](https://creativecommons.org/licenses/by/4.0/). En este proyecto no se redistribuyen las imágenes; el repositorio contiene únicamente el manifiesto y las particiones.
@@ -69,7 +69,7 @@ augmentation, y reportar IoU por clase (nunca solo accuracy).
 - Limitación: no tiene baches ni las mismas clases; sirve para robustez de textura.
 
 ## Conjunto fuera de distribución: fotos de Guadalajara (añadido en Fase 3)
-- **Qué es:** 51 fotos tomadas por el autor en calles de Guadalajara (`docs/ood_etiquetas.csv`): 31 con daño (19 con bache, 7 con reductor, 5 con grieta), 15 sin daño y 5 con alcantarilla/rejilla (distractor).
+- **Qué es:** 51 fotos recabadas de las redes sociales, estas fotos son de calles de Guadalajara (`docs/ood_etiquetas.csv`): 31 con daño (19 con bache, 7 con reductor, 5 con grieta), 15 sin daño y 5 con alcantarilla/rejilla (distractor).
 - **Etiquetado:** a nivel de imagen (¿qué clase de daño aparece?), por una sola persona; **sin máscaras**, por eso solo sirve para medir aciertos y falsas alarmas, no IoU.
 - **Uso:** exclusivamente evaluación; nunca entra al entrenamiento ni a la elección de hiperparámetros.
 - **Privacidad:** las fotos originales **no** se publican en el repo (carpeta `fotos/` ignorada). Antes de compartirlas, revisar que no aparezcan rostros ni placas legibles. Nota: estuvieron brevemente versionadas en el historial de git del repositorio público; si contienen personas o placas, reescribir el historial o hacer el repositorio privado.

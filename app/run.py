@@ -57,11 +57,14 @@ WARMUP = 10                                   # cuadros que no cuentan en las es
 
 
 def log(msg):
+    """Imprime un mensaje inmediatamente para que el estado aparezca en la consola."""
     print(msg, flush=True)
 
 
 # ============================================================ fuentes de video
 class SourceError(Exception):
+    """Error legible al abrir o leer una fuente de video no disponible."""
+
     pass
 
 
@@ -69,6 +72,7 @@ class FrameSource:
     """Lee cuadros de cámara / archivo / carpeta. read() -> ('frame', img) | ('status', texto) | ('end', motivo)."""
 
     def __init__(self, spec: str, loop=False, reconnect_s=10.0, max_bad=30):
+        """Detecta el tipo de fuente, configura reintentos y prepara su lector."""
         self.spec, self.loop, self.reconnect_s, self.max_bad = spec, loop, reconnect_s, max_bad
         self.cap = None
         self.images = []
@@ -91,6 +95,7 @@ class FrameSource:
 
     # -- apertura
     def _open_cap(self):
+        """Abre la cámara o archivo con OpenCV y devuelve None si no se pudo abrir."""
         if self.kind == "camera":
             idx = int(self.spec)
             cap = cv2.VideoCapture(idx, cv2.CAP_DSHOW) if os.name == "nt" else cv2.VideoCapture(idx)
@@ -99,6 +104,7 @@ class FrameSource:
         return cap if cap is not None and cap.isOpened() else None
 
     def _open(self):
+        """Valida la fuente y prepara una carpeta de imágenes o un objeto VideoCapture."""
         if self.kind == "dir":
             self.images = sorted(p for p in Path(self.spec).iterdir() if p.suffix.lower() in IMG_EXT)
             if not self.images:
@@ -121,6 +127,7 @@ class FrameSource:
 
     # -- lectura
     def read(self):
+        """Devuelve un cuadro, un estado transitorio o una razón de fin de la fuente."""
         if self.kind == "dir":
             return self._read_dir()
         ok, frame = False, None
@@ -136,6 +143,7 @@ class FrameSource:
         return self._handle_fail()
 
     def _read_dir(self):
+        """Lee la siguiente imagen válida de la carpeta y omite archivos ilegibles."""
         while True:
             if self.idx >= len(self.images):
                 if self.loop and self.frames_read > 0:
@@ -153,6 +161,7 @@ class FrameSource:
             return "frame", img
 
     def _handle_fail(self):
+        """Clasifica fin/corrupción de video o intenta reconectar cámara y URL."""
         if self.kind == "file":
             pos = self.cap.get(cv2.CAP_PROP_POS_FRAMES)
             count = self.cap.get(cv2.CAP_PROP_FRAME_COUNT)
@@ -193,6 +202,7 @@ class FrameSource:
         return "status", f"CAMARA DESCONECTADA - reintentando ({int(now - self.lost_since)}s/{int(self.reconnect_s)}s)"
 
     def close(self):
+        """Libera el recurso de video de OpenCV si la fuente lo abrió."""
         if self.cap is not None:
             try:
                 self.cap.release()
@@ -205,6 +215,7 @@ class Reader(threading.Thread):
     Archivos/carpetas: cola con bloqueo (no se pierde ningún cuadro). Cámara: solo importa el cuadro más reciente."""
 
     def __init__(self, src: FrameSource):
+        """Prepara la cola y la política de lectura según sea una fuente en vivo o un archivo."""
         super().__init__(daemon=True)
         self.src = src
         self.live = src.kind in ("camera", "url")
@@ -212,6 +223,7 @@ class Reader(threading.Thread):
         self.stop_ev = threading.Event()
 
     def _put(self, item):
+        """Publica resultados; para fuentes en vivo descarta el cuadro viejo si la cola se llena."""
         while not self.stop_ev.is_set():
             try:
                 self.q.put(item, timeout=0.1)
@@ -224,6 +236,7 @@ class Reader(threading.Thread):
                         pass
 
     def run(self):
+        """Lee cuadros continuamente y comunica cuadros, estados, fin o errores al consumidor."""
         try:
             while not self.stop_ev.is_set():
                 kind, payload = self.src.read()
@@ -234,12 +247,14 @@ class Reader(threading.Thread):
             self._put(("end", f"error_lectura: {type(e).__name__}: {e}"))
 
     def get(self, timeout=0.5):
+        """Obtiene el siguiente elemento de la cola o devuelve None si vence la espera."""
         try:
             return self.q.get(timeout=timeout)
         except queue.Empty:
             return None
 
     def stop(self):
+        """Solicita al hilo que termine su ciclo de lectura."""
         self.stop_ev.set()
 
 
@@ -248,6 +263,7 @@ class Worker(threading.Thread):
     Así el dibujo/ventana se solapan con el modelo (onnxruntime libera el GIL) y sube el FPS."""
 
     def __init__(self, reader, det, stride, display_width):
+        """Configura el hilo de inferencia, el salto entre cuadros y la cola de salida."""
         super().__init__(daemon=True)
         self.reader, self.det, self.stride, self.dw = reader, det, stride, display_width
         self.q = queue.Queue(maxsize=2)
@@ -256,6 +272,7 @@ class Worker(threading.Thread):
         self.consec_err = 0
 
     def _put(self, item):
+        """Entrega resultados al hilo principal mientras este trabajador siga activo."""
         while not self.stop_ev.is_set():
             try:
                 self.q.put(item, timeout=0.1)
@@ -264,6 +281,7 @@ class Worker(threading.Thread):
                 pass
 
     def run(self):
+        """Prepara cada cuadro, ejecuta inferencia cuando corresponde y reporta errores."""
         try:
             while not self.stop_ev.is_set():
                 item = self.reader.get(timeout=0.2)
@@ -301,12 +319,14 @@ class Worker(threading.Thread):
             self._put(("end", f"error_interno: {type(e).__name__}: {e}", None, True))
 
     def get(self, timeout=0.5):
+        """Obtiene un resultado del trabajador o devuelve None al vencer la espera."""
         try:
             return self.q.get(timeout=timeout)
         except queue.Empty:
             return None
 
     def stop(self):
+        """Solicita al trabajador que finalice."""
         self.stop_ev.set()
 
 
@@ -324,6 +344,7 @@ def put(img, text, org, color=(255, 255, 255), scale=0.55, thick=1):
 
 
 def hud(img, fps, lat_ms, infer_ms, det, hw_text, status="", paused=False, n_valid=0, names=""):
+    """Dibuja sobre el cuadro el rendimiento, umbrales, estado, daños y leyenda."""
     h, w = img.shape[:2]
     pan = img.copy()
     cv2.rectangle(pan, (0, 0), (w, 74), (20, 20, 20), -1)
@@ -354,6 +375,7 @@ def hud(img, fps, lat_ms, infer_ms, det, hw_text, status="", paused=False, n_val
 
 
 def placeholder(w, h, text):
+    """Crea un cuadro oscuro con texto para mostrar estados sin imagen disponible."""
     img = np.full((h, w, 3), 30, np.uint8)
     put(img, text, (20, h // 2), (255, 255, 255), 0.8, 2)
     return img
@@ -361,7 +383,10 @@ def placeholder(w, h, text):
 
 # ============================================================ estadísticas
 class Stats:
+    """Acumula medidas de latencia, rendimiento, cuadros válidos y errores."""
+
     def __init__(self):
+        """Inicializa acumuladores; descarta los primeros cuadros como calentamiento."""
         self.lat, self.inf, self.loop_t = [], [], []
         self.t_first = self.t_last = None
         self.n = 0
@@ -369,6 +394,7 @@ class Stats:
         self.errors = 0
 
     def add(self, lat_ms, infer_ms, valid):
+        """Registra una muestra después del calentamiento y cuenta detecciones válidas."""
         self.n += 1
         if self.n <= WARMUP:
             return
@@ -381,6 +407,7 @@ class Stats:
         self.n_valid_frames += int(valid)
 
     def summary(self, extra):
+        """Calcula FPS y percentiles, y combina las métricas con metadatos adicionales."""
         lat = np.array(self.lat) if self.lat else np.array([0.0])
         inf = np.array(self.inf) if self.inf else np.array([0.0])
         counted = len(self.lat)
@@ -401,6 +428,7 @@ class Stats:
 
 
 def hardware_info(args, det):
+    """Recopila versiones, procesador, sistema operativo y configuración de ONNX Runtime."""
     import onnxruntime as ort
     return dict(
         descripcion=args.hardware or "(sin especificar: usa --hardware \"CPU, RAM, SO\")",
@@ -412,6 +440,7 @@ def hardware_info(args, det):
 
 # ============================================================ principal
 def parse():
+    """Define y procesa las opciones de la demo, incluyendo video, rendimiento, GPS y registro."""
     ap = argparse.ArgumentParser(description="VialVision GDL — detección de daños viales en tiempo real")
     ap.add_argument("--source", default="0", help="video (ruta/URL), índice de cámara (0, 1...) o carpeta de imágenes")
     ap.add_argument("--model", default=str(ROOT / "models" / "deeplabv3plus_288x512.onnx"))
@@ -453,6 +482,7 @@ def parse():
 
 
 def main():
+    """Inicializa detector y fuente, procesa cuadros y cierra recursos con un resumen final."""
     a = parse()
     if a.benchmark:
         a.no_display = True
@@ -498,6 +528,7 @@ def main():
     pace = src.kind == "file"
 
     def speed_set(i):
+        """Actualiza el índice de velocidad y reinicia el reloj del ritmo de reproducción."""
         nonlocal speed_idx, deadline
         speed_idx = max(0, min(len(SPEEDS) - 1, int(i)))
         deadline = None

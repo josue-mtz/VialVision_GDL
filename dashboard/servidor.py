@@ -41,22 +41,29 @@ class BrowserGPS:
     """Ubicación que manda el navegador (navigator.geolocation). Si no llega nada reciente, GPSManager usa el respaldo."""
 
     def __init__(self, stale_s=10.0):
+        """Define cuánto tiempo puede reutilizarse una coordenada recibida del navegador."""
         self.stale_s, self._last = stale_s, None
 
     def update(self, lat, lon):
+        """Guarda la coordenada del navegador junto con la hora de recepción."""
         self._last = (lat, lon, time.time())
 
     def fix(self, t=None) -> Fix:
+        """Devuelve la última coordenada reciente o una lectura inválida para activar el respaldo."""
         if self._last and time.time() - self._last[2] <= self.stale_s:
             return Fix(self._last[0], self._last[1], "navegador", True)
         return Fix(None, None, "navegador", False)
 
     def close(self):
+        """Implementa la interfaz GPS; el navegador no tiene recursos del servidor que cerrar."""
         pass
 
 
 class Estado:
+    """Mantiene el modelo, la sesión GPS y el registrador compartidos por las peticiones."""
+
     def __init__(self, a):
+        """Inicializa el estado de sesión y conserva las opciones del servidor."""
         self.a = a
         self.csv = Path(a.csv)
         self.lock = threading.Lock()
@@ -68,6 +75,7 @@ class Estado:
         self.frames = 0
 
     def cargar_modelo(self):
+        """Carga el detector una sola vez y conserva el error para reportarlo al navegador."""
         with self.lock:
             if self.det is not None:
                 return True
@@ -79,6 +87,7 @@ class Estado:
             return self.det is not None
 
     def iniciar(self):
+        """Inicia una sesión de rastreo con GPS del navegador y respaldo fijo."""
         if not self.cargar_modelo():
             raise RuntimeError(self.det_error)
         with self.lock:
@@ -91,10 +100,12 @@ class Estado:
             self.t0, self.frames = time.time(), 0
 
     def detener(self):
+        """Desactiva el registrador y el GPS de navegador de la sesión actual."""
         with self.lock:
             self.reg, self.gps = None, None
 
     def filas(self):
+        """Lee el CSV y devuelve solo filas con ID y coordenadas numéricas válidas."""
         if not self.csv.is_file():
             return []
         out = []
@@ -108,6 +119,7 @@ class Estado:
         return out
 
     def procesar(self, jpeg: bytes, lat, lon):
+        """Decodifica un cuadro, corre la inferencia y devuelve detecciones y registros nuevos."""
         frame = cv2.imdecode(np.frombuffer(jpeg, np.uint8), cv2.IMREAD_COLOR)
         if frame is None:
             raise ValueError("imagen ilegible")
@@ -127,15 +139,20 @@ class Estado:
 
 
 def crear_handler(est: Estado):
+    """Crea el manejador HTTP que sirve la interfaz y procesa sus solicitudes API."""
     index = (HERE / "web" / "index.html").read_text(encoding="utf-8")
 
     class H(BaseHTTPRequestHandler):
+        """Atiende archivos del dashboard y operaciones de consulta o rastreo en vivo."""
+
         protocol_version = "HTTP/1.1"
 
         def log_message(self, fmt, *args):          # sin ruido por cada cuadro
+            """Suprime el registro HTTP por cada cuadro para no saturar la consola."""
             pass
 
         def _send(self, code, body: bytes, ctype="application/json; charset=utf-8", extra=None):
+            """Envía una respuesta HTTP con tipo, longitud y encabezados comunes."""
             self.send_response(code)
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(body)))
@@ -146,9 +163,11 @@ def crear_handler(est: Estado):
             self.wfile.write(body)
 
         def _json(self, obj, code=200):
+            """Serializa un objeto como JSON y delega el envío al helper común."""
             self._send(code, json.dumps(obj, ensure_ascii=False).encode("utf-8"))
 
         def _file(self, path: Path):
+            """Sirve un archivo existente o responde 404 cuando no está disponible."""
             if not path.is_file():
                 return self._send(404, b"no encontrado", "text/plain; charset=utf-8")
             ctype = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".svg": "image/svg+xml",
@@ -156,6 +175,7 @@ def crear_handler(est: Estado):
             self._send(200, path.read_bytes(), ctype)
 
         def do_GET(self):
+            """Resuelve la página principal, APIs de lectura, favicon y recursos estáticos."""
             p = unquote(urlparse(self.path).path)
             if p in ("/", "/index.html"):
                 boot = json.dumps({"mode": "server", "rows": [], "sinMapa": False}).replace("</", "<\\/")
@@ -175,6 +195,7 @@ def crear_handler(est: Estado):
             self._send(404, b"no encontrado", "text/plain; charset=utf-8")
 
         def do_POST(self):
+            """Procesa el inicio/cierre de sesión y los cuadros enviados durante el rastreo."""
             p = urlparse(self.path).path
             try:
                 n = int(self.headers.get("Content-Length") or 0)
@@ -192,6 +213,7 @@ def crear_handler(est: Estado):
                     return self._json({"ok": True})
                 if p == "/api/frame":
                     def num(h):
+                        """Lee una cabecera como número finito; devuelve None si no es válida."""
                         try:
                             v = float(self.headers.get(h))
                             return v if v == v else None
@@ -213,6 +235,7 @@ def crear_handler(est: Estado):
 
 
 def main():
+    """Lee opciones, inicia el servidor local y abre el dashboard si se solicita."""
     ap = argparse.ArgumentParser(description="Dashboard en vivo de VialVision GDL")
     ap.add_argument("--puerto", type=int, default=8765)
     ap.add_argument("--model", default=str(ROOT / "models" / "deeplabv3plus_288x512.onnx"))

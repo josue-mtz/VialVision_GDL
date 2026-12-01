@@ -48,6 +48,7 @@ import segmentation_models_pytorch as smp  # noqa: E402
 
 # ----------------------------------------------------------------- utilidades
 def seed_everything(seed: int):
+    """Fija semillas de Python, NumPy y PyTorch para hacer repetible el entrenamiento."""
     random.seed(seed)
     np.random.seed(seed)
     torch.manual_seed(seed)
@@ -55,13 +56,14 @@ def seed_everything(seed: int):
 
 
 def worker_init(worker_id):
+    """Da a cada trabajador del DataLoader una semilla derivada de PyTorch."""
     s = torch.initial_seed() % 2**32
     np.random.seed(s)
     random.seed(s)
 
 
 def clean(o):
-    """NaN/np -> tipos JSON."""
+    """Convierte arrays y escalares NumPy, rutas y NaN a valores serializables en JSON."""
     if isinstance(o, dict):
         return {k: clean(v) for k, v in o.items()}
     if isinstance(o, (list, tuple)):
@@ -78,6 +80,7 @@ def clean(o):
 
 
 def maybe_subset(ds, n, seed):
+    """Devuelve todo el dataset o una muestra reproducible de hasta ``n`` elementos."""
     if not n or n >= len(ds):
         return ds
     idx = np.random.RandomState(seed).permutation(len(ds))[:n].tolist()
@@ -85,6 +88,7 @@ def maybe_subset(ds, n, seed):
 
 
 def make_loader(ds, bs, shuffle, workers, seed):
+    """Crea un DataLoader reproducible con ajustes adecuados para CPU/GPU."""
     g = torch.Generator()
     g.manual_seed(seed)
     return DataLoader(ds, batch_size=bs, shuffle=shuffle, num_workers=workers,
@@ -96,7 +100,7 @@ def make_loader(ds, bs, shuffle, workers, seed):
 
 # ----------------------------------------------------------------- métricas
 def metrics_from_cm(cm: np.ndarray) -> dict:
-    """cm[real, predicho] en píxeles."""
+    """Calcula IoU, precisión, recall y exactitud a partir de una matriz real/predicho."""
     cm = cm.astype(np.float64)
     tp = np.diag(cm)
     fp = cm.sum(0) - tp
@@ -120,6 +124,7 @@ def metrics_from_cm(cm: np.ndarray) -> dict:
 
 @torch.no_grad()
 def evaluate(model, loader, criterion, device, amp):
+    """Evalúa un modelo sin gradientes y acumula loss y matriz de confusión por píxel."""
     model.eval()
     cm = torch.zeros(NUM_CLASSES, NUM_CLASSES, dtype=torch.long, device=device)
     loss_sum, n = 0.0, 0
@@ -141,16 +146,21 @@ def evaluate(model, loader, criterion, device, amp):
 
 # ----------------------------------------------------------------- loss
 class CEDice(nn.Module):
+    """Suma CrossEntropy ponderada por clase y Dice para segmentación multiclase."""
+
     def __init__(self, weight):
+        """Prepara ambas funciones de pérdida con los pesos de clase recibidos."""
         super().__init__()
         self.ce = nn.CrossEntropyLoss(weight=weight)
         self.dice = smp.losses.DiceLoss(mode="multiclass", from_logits=True)
 
     def forward(self, logits, y):
+        """Devuelve la suma de pérdidas para logits y máscaras reales de un lote."""
         return self.ce(logits, y) + self.dice(logits, y)
 
 
 def load_class_weights(path: Path, wmax: float):
+    """Lee pesos por clase, aplica el tope indicado o usa pesos unitarios si faltan."""
     if not Path(path).exists():
         print(f"[AVISO] no existe {path}; uso pesos = 1")
         return np.ones(NUM_CLASSES, dtype=np.float32)
@@ -161,6 +171,7 @@ def load_class_weights(path: Path, wmax: float):
 
 # ----------------------------------------------------------------- figuras
 def plot_curves(hist, out):
+    """Guarda gráficas de loss, mIoU y IoU por clase a lo largo de las épocas."""
     ep = [h["epoch"] for h in hist]
     fig, ax = plt.subplots(1, 3, figsize=(17, 4))
     ax[0].plot(ep, [h["train_loss"] for h in hist], label="train")
@@ -176,6 +187,7 @@ def plot_curves(hist, out):
 
 
 def plot_confusion(cm_norm, out, title):
+    """Dibuja y guarda la matriz de confusión normalizada por clase real."""
     fig, ax = plt.subplots(figsize=(7, 6))
     im = ax.imshow(cm_norm, cmap="Blues", vmin=0, vmax=1)
     ax.set_xticks(range(NUM_CLASSES)); ax.set_xticklabels(CLASSES, rotation=40, ha="right")
@@ -190,6 +202,11 @@ def plot_confusion(cm_norm, out, title):
 
 # ----------------------------------------------------------------- main
 def main():
+    """Configura datos/modelo, entrena con early stopping y evalúa el mejor checkpoint.
+
+    Los argumentos controlan arquitectura, tamaño, optimización, carpetas de
+    salida y reanudación; el checkpoint se selecciona con mIoU de daños en val.
+    """
     ap = argparse.ArgumentParser()
     ap.add_argument("--proc", required=True, help="carpeta processed (images/ y masks/ con train,val,test)")
     ap.add_argument("--name", default="unet")

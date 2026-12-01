@@ -29,6 +29,8 @@ STD = np.array([0.229, 0.224, 0.225], dtype=np.float32) * 255.0
 
 @dataclass
 class Detection:
+    """Resultado resumido de una clase detectada en una imagen."""
+
     cls_id: int
     name: str
     area_pct: float          # % del área de la imagen
@@ -38,6 +40,8 @@ class Detection:
 
 @dataclass
 class Result:
+    """Máscara predicha, detecciones por clase y tiempos de cada etapa."""
+
     pred: np.ndarray                      # HxW (a la resolución del modelo), uint8 con ids de clase
     detections: list = field(default_factory=list)   # una Detection por clase presente (sin background)
     t_pre_ms: float = 0.0
@@ -46,6 +50,7 @@ class Result:
 
     @property
     def valid(self):
+        """Lista solo las detecciones que superan los umbrales configurados."""
         return [d for d in self.detections if d.valid]
 
 
@@ -67,8 +72,11 @@ def to_bgr3(frame) -> np.ndarray:
 
 
 class Detector:
+    """Carga el modelo ONNX y realiza preprocesamiento, inferencia y posprocesamiento."""
+
     def __init__(self, model_path: str, conf: float = 0.70, min_area: float = 0.5,
                  threads: int = 0, size: int = 512, spin: bool = True):
+        """Configura ONNX Runtime y reserva buffers reutilizables para la entrada."""
         if not os.path.isfile(model_path):
             raise FileNotFoundError(f"No encuentro el modelo: {model_path}")
         so = ort.SessionOptions()
@@ -94,6 +102,7 @@ class Detector:
 
     # ------------------------------------------------------------------ preproceso
     def preprocess(self, bgr: np.ndarray) -> np.ndarray:
+        """Redimensiona, convierte BGR a RGB, normaliza y organiza la imagen como tensor."""
         small = cv2.resize(bgr, (self.w, self.h), interpolation=cv2.INTER_LINEAR)
         rgb = cv2.cvtColor(small, cv2.COLOR_BGR2RGB)
         np.subtract(rgb, MEAN, out=self._rgb, dtype=np.float32)
@@ -103,6 +112,7 @@ class Detector:
 
     # ------------------------------------------------------------------ inferencia
     def infer(self, frame) -> Result:
+        """Infiere las clases por píxel y calcula confianza, área y tiempos por clase."""
         import time
         bgr = to_bgr3(frame)
         t0 = time.perf_counter()

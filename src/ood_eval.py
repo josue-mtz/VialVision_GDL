@@ -38,6 +38,7 @@ from src.ood_logic import summarize  # noqa: E402  (l√≥gica pura: etiquetas y m√
 
 
 def main():
+    """Ejecuta el modelo sobre fotos OOD y guarda predicciones, resumen y hoja visual."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--name", required=True)
     ap.add_argument("--ckpt", required=True)

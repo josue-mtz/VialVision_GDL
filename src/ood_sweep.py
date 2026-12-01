@@ -15,6 +15,7 @@ from src.ood_logic import sweep, summarize, valid_classes  # noqa: E402
 
 
 def main():
+    """Recalcula métricas para varios umbrales a partir de un CSV existente."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--name", required=True)
     ap.add_argument("--labels", default=str(ROOT / "docs" / "ood_etiquetas.csv"))

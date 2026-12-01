@@ -33,6 +33,7 @@ NUMERIC = ["lat", "lon", "confianza", "area_pct", "revisar", "t_video_s"]
 
 
 def load(csv_path) -> pd.DataFrame:
+    """Lee registros, convierte columnas numéricas y descarta coordenadas inválidas."""
     df = pd.read_csv(csv_path, encoding="utf-8")
     for c in NUMERIC:
         if c in df.columns:
@@ -49,6 +50,7 @@ def load(csv_path) -> pd.DataFrame:
 
 
 def resumen(df: pd.DataFrame) -> dict:
+    """Resume conteos por clase/origen GPS y límites geográficos del conjunto de puntos."""
     out = {"total": int(len(df)), "por_clase": {}, "por_revisar": int(df.revisar.sum()) if len(df) else 0,
            "por_fuente_gps": {}, "bbox": None, "primero": None, "ultimo": None}
     if len(df) == 0:
@@ -93,6 +95,7 @@ def build_html(df, out_html: Path, csv_dir: Path, sin_internet: bool):
 
 
 def main():
+    """Valida argumentos y CSV, aplica exclusiones y genera el mapa HTML y su resumen JSON."""
     ap = argparse.ArgumentParser(description="Dashboard austero de VialVision GDL")
     ap.add_argument("--csv", default=str(ROOT / "registros" / "detecciones.csv"))
     ap.add_argument("--out", default=None, help="mapa HTML (por defecto, junto al CSV)")

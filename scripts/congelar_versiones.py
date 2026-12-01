@@ -15,6 +15,7 @@ from pathlib import Path
 
 
 def main():
+    """Reemplaza restricciones de versión por las versiones instaladas en este Python."""
     if len(sys.argv) != 2:
         sys.exit(__doc__)
     p = Path(sys.argv[1])

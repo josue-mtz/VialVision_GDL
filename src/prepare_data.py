@@ -41,6 +41,7 @@ CELL_DEG = 0.002  # ~200 m en Bagdad
 
 # ---------------------------------------------------------------- labelmap
 def name_to_project_id(name: str) -> int:
+    """Convierte nombres habituales del labelmap al ID de clase del proyecto."""
     n = name.lower()
     if "background" in n or n in {"_background_", "bg"}:
         return 0
@@ -74,6 +75,7 @@ class MaskConverter:
     """Convierte una máscara VOC a ids del proyecto (uint8, 0..5)."""
 
     def __init__(self, labelmap_path):
+        """Lee el mapa de clases y prepara tablas de conversión para máscaras paleta/RGB."""
         self.entries = parse_labelmap(labelmap_path) if labelmap_path else None
         self.unknown = Counter()
         if self.entries:
@@ -87,9 +89,11 @@ class MaskConverter:
             print("[AVISO] sin labelmap: asumo que la máscara YA trae ids 0..5")
 
     def __call__(self, path: Path) -> np.ndarray:
+        """Abre una máscara desde disco y devuelve sus IDs de clase."""
         return self.convert_image(Image.open(path))
 
     def convert_image(self, im: Image.Image) -> np.ndarray:
+        """Convierte una máscara PIL de paleta, color o escala de grises a IDs 0–5."""
         if im.mode == "P":                       # paleta: usar ÍNDICES, no colores
             arr = np.array(im)
             if self.entries:
@@ -116,6 +120,7 @@ class MaskConverter:
 
 # ---------------------------------------------------------------- matching
 def norm_key(stem: str, valid_keys) -> str:
+    """Normaliza el nombre base y quita prefijos de fuente si la clave coincide."""
     k = stem.lower()
     if k in valid_keys:
         return k
@@ -126,6 +131,7 @@ def norm_key(stem: str, valid_keys) -> str:
 
 
 def index_files(root: Path, valid_keys, recursive=True):
+    """Indexa archivos de imagen por nombre normalizado para emparejarlos con el manifiesto."""
     it = root.rglob("*") if recursive else root.iterdir()
     idx = {}
     for p in it:
@@ -136,7 +142,11 @@ def index_files(root: Path, valid_keys, recursive=True):
 
 # ---------------------------------------------------------------- split
 def assign_groups(df, val_ratio, test_ratio, seed):
-    """Asigna cada grupo geográfico completo a un split, por fuente."""
+    """Asigna grupos geográficos completos a train/val/test conservando la fuente.
+
+    Mezcla los grupos con una semilla fija y distribuye primero los más grandes
+    para aproximarse a las proporciones solicitadas sin dividir un grupo.
+    """
     rng = random.Random(seed)
     split_of = {}
     for source, sub in df.groupby("source"):
@@ -159,13 +169,17 @@ _CONV = None
 
 
 def _init_worker(labelmap):
+    """Inicializa el convertidor de máscaras local a cada proceso trabajador."""
     global _CONV
     _CONV = MaskConverter(labelmap) if labelmap else MaskConverter(None)
 
 
 def _process_one(job):
-    """Reduce imagen y máscara a max_side (mismo tamaño para ambas) y guarda.
-    Es reanudable: si ya existen ambas salidas, no hace nada."""
+    """Reduce y guarda una imagen y su máscara con dimensiones coincidentes.
+
+    Omite pares ya procesados, reintenta lecturas fallidas y devuelve un
+    contador de valores de máscara no reconocidos.
+    """
     img_path, msk_path, split, stem, dst, max_side = job
     dst = Path(dst)
     out_img = dst / "images" / split / (stem + ".jpg")
@@ -200,6 +214,11 @@ def _process_one(job):
 
 
 def main():
+    """Empareja el manifiesto con archivos, crea particiones y procesa el dataset.
+
+    ``--dry-run`` solo informa sobre los archivos encontrados; sin esa opción,
+    escribe imágenes/máscaras reducidas y el CSV de particiones en ``--dst``.
+    """
     ap = argparse.ArgumentParser()
     ap.add_argument("--images-root", required=True,
                     help="Carpeta donde están (en cualquier subcarpeta) las imágenes")

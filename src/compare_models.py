@@ -24,6 +24,7 @@ DAMAGE = ["grieta_longitudinal", "grieta_transversal", "piel_cocodrilo", "bache"
 
 
 def md_table(df: pd.DataFrame) -> str:
+    """Convierte un DataFrame en una tabla Markdown sencilla."""
     cols = list(df.columns)
     out = ["| " + " | ".join(cols) + " |", "|" + "|".join(["---"] * len(cols)) + "|"]
     for _, r in df.iterrows():
@@ -32,10 +33,12 @@ def md_table(df: pd.DataFrame) -> str:
 
 
 def f(x, d=3):
+    """Redondea un valor numérico y conserva NaN cuando el dato no existe."""
     return np.nan if x is None else round(float(x), d)
 
 
 def load_rows(names, eval_dir: Path, tag: str):
+    """Combina métricas de entrenamiento y benchmarks en una fila por modelo."""
     rows = []
     for n in names:
         m = json.loads((eval_dir / f"{n}_metrics.json").read_text())
@@ -61,6 +64,7 @@ def load_rows(names, eval_dir: Path, tag: str):
 
 
 def recommend(df: pd.DataFrame, max_ms: float):
+    """Sugiere el modelo con mejor mIoU de validación entre los que cumplen latencia."""
     ok = df[df.ms_onnx_cpu.notna() & (df.ms_onnx_cpu <= max_ms)]
     if ok.empty:
         return None, f"Ningún modelo cumple ≤ {max_ms:.0f} ms en CPU con ONNX en esta máquina (medición de Colab)."
@@ -75,6 +79,7 @@ def recommend(df: pd.DataFrame, max_ms: float):
 
 
 def main():
+    """Genera tablas de calidad/eficiencia, recomendación y gráfica de comparación."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--names", nargs="+", required=True)
     ap.add_argument("--tag", default="colab")

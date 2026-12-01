@@ -24,15 +24,18 @@ RESULTS = []
 
 
 def check(nombre, cond, detalle=""):
+    """Acumula una aserción de la prueba y muestra su resultado."""
     RESULTS.append(bool(cond))
     print(f"[{'PASS' if cond else 'FAIL'}] {nombre}" + (f"  ({detalle})" if (detalle and not cond) else ""))
 
 
 def det(name, conf=0.85, area=2.0):
+    """Construye una detección sencilla de prueba sin ejecutar el modelo."""
     return SimpleNamespace(name=name, conf=conf, area_pct=area, valid=True)
 
 
 def nmea(body):
+    """Añade al mensaje NMEA la suma de comprobación hexadecimal requerida."""
     c = 0
     for ch in body:
         c ^= ord(ch)
@@ -40,6 +43,7 @@ def nmea(body):
 
 
 def pruebas_gps(tmp):
+    """Comprueba proveedores GPS, parseo NMEA/GPX y selección de ubicación de respaldo."""
     pts, times = load_route(ROOT / "data" / "ruta_demo_gdl.csv")
     r = RouteGPS(pts, 25)
     check("ruta demo: >2 km y empieza en el Centro", r.total > 2000 and abs(r.fix(0).lat - pts[0][0]) < 1e-9)
@@ -66,7 +70,10 @@ def pruebas_gps(tmp):
     check("GPSManager usa el primario si responde", m.fix().lat == 1)
 
     class Muerto:
+        """Simula un GPS primario que falla para probar el proveedor de respaldo."""
+
         def fix(self, t=None):
+            """Simula un GPS conectado que no tiene una posición válida."""
             from app.gps import Fix
             return Fix(None, None, "gps", False)
     m2 = GPSManager(Muerto(), FixedGPS(2, 2, "respaldo"))
@@ -82,11 +89,13 @@ def pruebas_gps(tmp):
 
 
 def leer(path):
+    """Lee un CSV de detecciones y devuelve sus filas como diccionarios."""
     with open(path, newline="", encoding="utf-8") as f:
         return list(csv.DictReader(f))
 
 
 def pruebas_registro(tmp):
+    """Verifica persistencia temporal, deduplicación, tolerancia y campos del CSV."""
     gps = RouteGPS(*load_route(ROOT / "data" / "ruta_demo_gdl.csv")[:1], speed_kmh=25)
     csvp = tmp / "r1" / "det.csv"
     reg = Registrador(csvp, gps, persistencia=3, tolerancia=1, ausencia=3, dedup_m=15, dedup_s=20, revisar=["reductor"])
@@ -94,6 +103,7 @@ def pruebas_registro(tmp):
     t = 0.0
 
     def paso(dets):
+        """Avanza el reloj simulado y entrega las detecciones al registrador."""
         nonlocal t
         t += 0.1
         return reg.update(t, dets, img, int(t * 10))
@@ -157,6 +167,7 @@ def video_prueba(path, n=45):
 
 
 def pruebas_integracion(tmp, model):
+    """Ejecuta la app y el dashboard con video sintético y comprueba sus archivos de salida."""
     vid = tmp / "v.avi"
     video_prueba(vid)
     csvp = tmp / "int" / "det.csv"
@@ -195,6 +206,7 @@ def pruebas_integracion(tmp, model):
 
 
 def main():
+    """Ejecuta pruebas unitarias de GPS/registro y, si existe el modelo, pruebas de integración."""
     tmp = Path(tempfile.mkdtemp(prefix="vialvision_f5_"))
     pruebas_gps(tmp)
     pruebas_registro(tmp)

@@ -1,0 +1,1 @@
+"""Paquete reservado para arquitecturas propias del proyecto."""

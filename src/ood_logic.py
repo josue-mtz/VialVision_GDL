@@ -21,6 +21,7 @@ ALIASES = {
 
 
 def _norm(t):
+    """Normaliza una etiqueta quitando acentos, espacios y diferencias de mayúsculas."""
     t = unicodedata.normalize("NFD", str(t).lower().strip())
     return "".join(c for c in t if unicodedata.category(c) != "Mn").replace(" ", "_")
 
@@ -47,7 +48,12 @@ def parse_expected(txt):
 
 
 def summarize(df, labels):
-    """df: una fila por imagen con 'imagen' y 'validas' (lista de clases con alarma válida)."""
+    """Compara alarmas por imagen con las etiquetas humanas y calcula resultados OOD.
+
+    Separa imágenes sin daño, imágenes con distractores (como rejillas) e
+    imágenes con daño; también registra clases acertadas, extras y etiquetas
+    que no reconoce.
+    """
     lab = {Path(str(i)).stem.lower(): parse_expected(e) for i, e in zip(labels.imagen, labels.esperado)}
     unk = sorted({u for (_, _, us) in lab.values() for u in us})
     n = {"ninguno": 0, "distractor": 0, "dano": 0}
@@ -84,7 +90,7 @@ def summarize(df, labels):
 
 
 def valid_classes(row, conf, min_area):
-    """Clases con alarma válida en una fila del CSV de ood_eval (columnas area_<c>, conf_<c>)."""
+    """Devuelve clases cuya confianza y área superan ambos umbrales."""
     out = []
     for c in DAMAGE:
         a, cf = row.get(f"area_{c}"), row.get(f"conf_{c}")
@@ -94,7 +100,11 @@ def valid_classes(row, conf, min_area):
 
 
 def sweep(ood_csv_df, labels, confs=(0.5, 0.6, 0.7, 0.8, 0.9), areas=(0.1, 0.5, 1.0, 2.0)):
-    """Barre umbrales (confianza x área mínima) sobre un CSV ya generado y reporta acierto / falsos positivos."""
+    """Compara combinaciones de umbral usando predicciones ya guardadas en un CSV.
+
+    Devuelve un DataFrame con tasa de acierto y tasas de falsos positivos por
+    umbral de confianza y área, sin volver a ejecutar el modelo.
+    """
     rows = []
     for conf in confs:
         for ar in areas:

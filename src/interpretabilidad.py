@@ -34,17 +34,22 @@ IMG_EXT = {".jpg", ".jpeg", ".png", ".bmp"}
 
 
 def softmax(l):
+    """Convierte logits por clase en probabilidades normalizadas por píxel."""
     e = np.exp(l - l.max(0, keepdims=True))
     return e / e.sum(0, keepdims=True)
 
 
 def probs(det: Detector, bgr):
+    """Preprocesa una imagen BGR y devuelve probabilidades ONNX con forma clase×alto×ancho."""
     x = det.preprocess(bgr)
     return softmax(det.session.run(None, {det.input_name: x})[0][0])          # (C,H,W)
 
 
 def oclusion(det: Detector, bgr, cls, region, patch, stride):
-    """Mapa de importancia (HxW del modelo) de la clase `cls` sobre `region` (bool HxW)."""
+    """Estima qué zonas apoyan una clase tapando parches y midiendo la caída de probabilidad.
+
+    Devuelve el mapa de importancia y las probabilidades de la imagen sin ocluir.
+    """
     small = cv2.resize(bgr, (det.w, det.h), interpolation=cv2.INTER_LINEAR)
     gris = np.full(3, small.reshape(-1, 3).mean(0), np.uint8)
     p0 = probs(det, small)
@@ -69,7 +74,7 @@ def oclusion(det: Detector, bgr, cls, region, patch, stride):
 
 
 def elegir(proc: Path, split: str):
-    """Una imagen por clase de daño (la de mayor área real) + una sin daño. Devuelve [(ruta_img, ruta_mask, etiqueta)]."""
+    """Elige la imagen con más píxeles reales por clase y, si existe, una sin daño."""
     imgs, masks = proc / "images" / split, proc / "masks" / split
     mejor, sin = {}, None
     for p in sorted(imgs.glob("*")):
@@ -97,6 +102,7 @@ def elegir(proc: Path, split: str):
 
 
 def figura(path, bgr, det, res_pred, mapas, titulo):
+    """Guarda en una sola figura la imagen, la predicción y mapas de importancia."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -125,6 +131,7 @@ def figura(path, bgr, det, res_pred, mapas, titulo):
 
 
 def main():
+    """Selecciona imágenes, calcula explicaciones por oclusión y genera CSV, figuras e informe."""
     ap = argparse.ArgumentParser(description="Interpretabilidad por oclusión")
     ap.add_argument("--model", default=str(ROOT / "models" / "deeplabv3plus_288x512.onnx"))
     ap.add_argument("--proc", default=None, help="carpeta processed (images/<split>, masks/<split>)")

@@ -28,6 +28,7 @@ class SegmentationDataset(Dataset):
     """
 
     def __init__(self, images_dir, masks_dir, transform=None):
+        """Indexa pares imagen/máscara por nombre y prepara una transformación opcional."""
         self.images_dir = Path(images_dir)
         self.masks_dir = Path(masks_dir)
         self.transform = transform
@@ -46,9 +47,11 @@ class SegmentationDataset(Dataset):
         print(f"[SegmentationDataset] {len(self.items)} pares en {images_dir}")
 
     def __len__(self):
+        """Devuelve cuántos pares de imagen y máscara se encontraron."""
         return len(self.items)
 
     def __getitem__(self, idx):
+        """Carga un par, convierte la imagen a RGB y devuelve imagen y máscara como tensores."""
         img_path, mask_path = self.items[idx]
         image = np.array(Image.open(img_path).convert("RGB"))
         mask = np.array(Image.open(mask_path).convert("L"))

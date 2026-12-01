@@ -27,6 +27,8 @@ DEFAULT_LAT, DEFAULT_LON = 20.6769, -103.3471     # Catedral / Centro de Guadala
 
 @dataclass
 class Fix:
+    """Posición GPS y metadatos sobre su origen y validez."""
+
     lat: float | None
     lon: float | None
     fuente: str
@@ -34,6 +36,7 @@ class Fix:
 
 
 def haversine_m(lat1, lon1, lat2, lon2) -> float:
+    """Calcula la distancia aproximada en metros entre dos coordenadas terrestres."""
     r = 6371000.0
     p1, p2 = math.radians(lat1), math.radians(lat2)
     dp, dl = p2 - p1, math.radians(lon2 - lon1)
@@ -91,13 +94,18 @@ def load_route(path):
 
 # ------------------------------------------------------------------ proveedores
 class FixedGPS:
+    """Proveedor sencillo que siempre devuelve las mismas coordenadas."""
+
     def __init__(self, lat=DEFAULT_LAT, lon=DEFAULT_LON, fuente="respaldo"):
+        """Guarda la posición y etiqueta que devolverá cada consulta."""
         self.lat, self.lon, self.fuente = lat, lon, fuente
 
     def fix(self, t=None) -> Fix:
+        """Devuelve la posición fija como una lectura válida."""
         return Fix(self.lat, self.lon, self.fuente, True)
 
     def close(self):
+        """Implementa la interfaz común; no tiene recursos que cerrar."""
         pass
 
 
@@ -105,6 +113,7 @@ class RouteGPS:
     """Avanza sobre la polilínea a velocidad constante (o según los tiempos del archivo) y regresa (ida y vuelta)."""
 
     def __init__(self, points, speed_kmh=25.0, times=None, fuente="simulado", offset_s=0.0):
+        """Precalcula distancias acumuladas para recorrer puntos por tiempo o velocidad."""
         self.pts, self.times, self.fuente, self.offset = points, times, fuente, offset_s
         self.speed = max(0.1, speed_kmh / 3.6)
         self.cum = [0.0]
@@ -114,6 +123,7 @@ class RouteGPS:
         self._t0 = time.time()
 
     def _at(self, d):
+        """Interpola latitud y longitud en la ruta para una distancia acumulada en metros."""
         d = min(max(d, 0.0), self.total)
         i = min(max(bisect.bisect_right(self.cum, d) - 1, 0), len(self.pts) - 2)
         seg = self.cum[i + 1] - self.cum[i]
@@ -122,6 +132,7 @@ class RouteGPS:
         return la1 + f * (la2 - la1), lo1 + f * (lo2 - lo1)
 
     def fix(self, t=None) -> Fix:
+        """Obtiene el punto correspondiente al tiempo y recorre la ruta de ida y vuelta."""
         if t is None:
             t = time.time() - self._t0
         t = t + self.offset
@@ -139,10 +150,12 @@ class RouteGPS:
         return Fix(lat, lon, self.fuente, True)
 
     def close(self):
+        """Implementa la interfaz común; la ruta simulada no mantiene recursos externos."""
         pass
 
 
 def _nmea_checksum_ok(line: str) -> bool:
+    """Comprueba el checksum hexadecimal NMEA cuando la sentencia lo incluye."""
     if "*" not in line:
         return True
     body, _, chk = line.lstrip("$").partition("*")
@@ -156,6 +169,7 @@ def _nmea_checksum_ok(line: str) -> bool:
 
 
 def _nmea_deg(val: str, hemi: str, deg_digits: int):
+    """Convierte grados y minutos NMEA a grados decimales con el hemisferio correcto."""
     if not val or not hemi:
         return None
     try:
@@ -188,6 +202,7 @@ class SerialGPS:
     """Lee un módulo GPS USB (NMEA) en un hilo. fix().ok = False si no hay posición reciente."""
 
     def __init__(self, port, baud=9600, stale_s=3.0):
+        """Abre el puerto serie e inicia un hilo que actualiza la última posición válida."""
         try:
             import serial  # pyserial
         except ImportError as e:
@@ -201,6 +216,7 @@ class SerialGPS:
         self._th.start()
 
     def _loop(self):
+        """Lee sentencias NMEA hasta detenerse y guarda las coordenadas reconocidas."""
         while not self._stop:
             try:
                 raw = self.ser.readline().decode("ascii", errors="ignore")
@@ -212,11 +228,13 @@ class SerialGPS:
                 self._last = (pos[0], pos[1], time.time())
 
     def fix(self, t=None) -> Fix:
+        """Devuelve la última posición si no está vencida; de lo contrario indica fallo."""
         if self._last and time.time() - self._last[2] <= self.stale_s:
             return Fix(self._last[0], self._last[1], "gps", True)
         return Fix(None, None, "gps", False)
 
     def close(self):
+        """Detiene el lector y cierra el puerto serie."""
         self._stop = True
         try:
             self.ser.close()
@@ -236,6 +254,7 @@ class WindowsGPS:
           "if(-not $l.IsUnknown){ [Console]::Out.WriteLine($l.Latitude.ToString($ci)+','+$l.Longitude.ToString($ci)); [Console]::Out.Flush() } }")
 
     def __init__(self, stale_s=5.0, cmd=None):
+        """Inicia PowerShell para leer la ubicación de Windows en un proceso separado."""
         import subprocess
         cmd = cmd or ["powershell", "-NoProfile", "-NonInteractive", "-Command", self.PS]
         try:
@@ -247,6 +266,7 @@ class WindowsGPS:
         self._th.start()
 
     def _loop(self):
+        """Lee coordenadas del proceso, valida sus rangos y conserva la lectura más reciente."""
         for line in self.proc.stdout:
             if self._stop:
                 break
@@ -259,11 +279,13 @@ class WindowsGPS:
                 self._last = (la, lo, time.time())
 
     def fix(self, t=None) -> Fix:
+        """Devuelve la última coordenada de Windows si aún está dentro del plazo válido."""
         if self._last and time.time() - self._last[2] <= self.stale_s:
             return Fix(self._last[0], self._last[1], "windows", True)
         return Fix(None, None, "windows", False)
 
     def close(self):
+        """Detiene el proceso de ubicación y libera sus recursos."""
         self._stop = True
         try:
             self.proc.kill()
@@ -272,11 +294,15 @@ class WindowsGPS:
 
 
 class GPSManager:
+    """Consulta un proveedor principal y usa el proveedor de respaldo si no hay posición válida."""
+
     def __init__(self, primary, fallback):
+        """Guarda los dos proveedores; el principal puede ser None si no pudo inicializarse."""
         self.primary, self.fallback = primary, fallback
         self.used_fallback = 0
 
     def fix(self, t=None) -> Fix:
+        """Devuelve la lectura principal válida o incrementa el uso del proveedor de respaldo."""
         f = self.primary.fix(t) if self.primary is not None else Fix(None, None, "", False)
         if f.ok and f.lat is not None:
             return f
@@ -284,6 +310,7 @@ class GPSManager:
         return self.fallback.fix(t)
 
     def close(self):
+        """Cierra ambos proveedores cuando implementan la operación de cierre."""
         for g in (self.primary, self.fallback):
             if g is not None:
                 try:
@@ -297,6 +324,7 @@ def build_gps(spec="sim", ruta=None, speed_kmh=25.0, fallback="fijo", lat=DEFAUL
     fixed = FixedGPS(lat, lon, "respaldo")
 
     def make(s, is_fallback=False):
+        """Construye el proveedor indicado y aplica las opciones comunes de ubicación."""
         s = (s or "fijo").strip()
         low = s.lower()
         if low == "fijo":

@@ -23,11 +23,13 @@ RUN = ROOT / "app" / "run.py"
 
 
 def sh(args, timeout=240):
+    """Ejecuta la aplicación sin interfaz y devuelve su código de salida y sus mensajes."""
     p = subprocess.run([sys.executable, str(RUN), *args], capture_output=True, text=True, timeout=timeout)
     return p.returncode, p.stdout + p.stderr
 
 
 def make_video(path, n=60, size=(640, 360)):
+    """Genera un video sintético para probar la app sin depender de una cámara real."""
     vw = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"MJPG"), 20, size)
     rng = np.random.default_rng(0)
     for i in range(n):
@@ -38,6 +40,7 @@ def make_video(path, n=60, size=(640, 360)):
 
 
 def main():
+    """Crea entradas válidas y defectuosas, ejecuta cada caso y falla si alguno no cumple."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default=str(ROOT / "models" / "deeplabv3plus_288x512.onnx"))
     a = ap.parse_args()
@@ -61,6 +64,7 @@ def main():
     casos = []
 
     def caso(nombre, args, rc_esperado, debe_contener, no_debe=("Traceback",)):
+        """Comprueba código de salida y fragmentos esperados en la respuesta de la app."""
         rc, out = sh(base + args)
         ok = rc == rc_esperado and all(s in out for s in debe_contener) and not any(s in out for s in no_debe)
         casos.append(ok)

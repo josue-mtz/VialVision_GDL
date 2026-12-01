@@ -13,6 +13,7 @@ import onnxruntime as ort
 
 
 def main():
+    """Mide inferencia ONNX en CPU y muestra latencia, percentiles y FPS."""
     ap = argparse.ArgumentParser()
     ap.add_argument("onnx")
     ap.add_argument("--iters", type=int, default=50)

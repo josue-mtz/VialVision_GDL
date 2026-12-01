@@ -32,6 +32,7 @@ CONFIGS = [  # (nombre, args)
 
 
 def main():
+    """Ejecuta varias configuraciones de hilos y recomienda la de mayor FPS."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--source", required=True)
     ap.add_argument("--model", default=str(ROOT / "models" / "deeplabv3plus.onnx"))

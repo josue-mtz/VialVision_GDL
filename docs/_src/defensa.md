@@ -1,7 +1,7 @@
 ---
 title: "Defensa técnica — VialVision GDL"
 ---
-Josué Uriel Martínez Ruíz · Universidad de Guadalajara, CUCEI
+Josué Uriel Martínez Ruíz (código 219872726) · Centro Universitario de Guadalajara (CUGDL), Universidad de Guadalajara
 
 ## 1. Resumen en 30 segundos
 Un modelo de segmentación (DeepLabV3+ con MobileNetV2) recibe video de un vehículo, marca baches, grietas, piel de cocodrilo y reductores, y registra cada detección válida con hora, ubicación, clase y confianza en un CSV; un mapa muestra los puntos y un resumen por tipo. Corre en CPU a 13 FPS sostenidos. **Está entrenado con calles de Bagdad**, por lo que es una prueba de concepto con revisión humana.
@@ -20,13 +20,13 @@ Video/cámara → hilo lector → hilo de inferencia (redimensiona a 288×512, n
 | `dashboard/servidor.py` + `web/index.html` | dashboard en vivo: el navegador manda cámara y GPS, el servidor corre el mismo detector y registrador |
 
 ## 3. Decisiones técnicas y por qué
-| Decisión | Alternativa | Razón con evidencia |
+| Decisión | Alternativa | Razón / evidencia |
 |---|---|---|
 | Segmentación y no solo cajas | Detector tipo YOLO | El dataset trae máscaras y el área del daño sirve para filtrar |
 | 6 clases | Menos clases | La rúbrica lo pide; grietas siguen siendo difíciles (IoU 0.44) |
 | 1/4 del dataset | Todo | Cómputo gratuito de Colab; split por celda geográfica evita fuga |
 | MobileNetV2 | ResNet | Debe correr en CPU en tiempo real |
-| Pesos de clase recortados a 10 + Dice | Pesos sin recortar | Las grietas son ~0.3 % de píxeles; sin recortar se vuelve inestable |
+| Pesos de clase con tope 10 + Dice | Sin tope / sin Dice | El tope se eligió por precaución ante el desbalance (~0.3 % de píxeles); no se midieron por separado los efectos del tope, Dice ni preentrenamiento |
 | DeepLabV3+ sobre U-Net | U-Net (test 0.592) | Calidad igual (0.586) y ~3× más rápido en CPU (U-Net 4.4 FPS) |
 | 288×512 sobre 512×512 | Mantener 512 | 512×512 sostenía ~8.7 FPS por calentamiento de la CPU; 288×512 sostiene 13.0 FPS; costo −0.038 de mIoU |
 | ONNX Runtime | PyTorch en la laptop | Sin dependencias pesadas; paridad verificada (mismo argmax 100 %) |

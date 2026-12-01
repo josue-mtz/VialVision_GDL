@@ -17,7 +17,11 @@ COLORS = np.array([[0, 0, 0], [255, 0, 0], [255, 165, 0], [255, 255, 0],
 
 
 def class_stats(proc: Path) -> pd.DataFrame:
-    """Píxeles e imágenes-con-la-clase, por split y clase."""
+    """Cuenta píxeles e imágenes por clase en train, val y test.
+
+    Las máscaras procesadas deben usar IDs entre 0 y 5. Devuelve una fila por
+    combinación de split y clase, con conteos y porcentaje de píxeles.
+    """
     rows = []
     for split in ("train", "val", "test"):
         px = np.zeros(len(CLASSES), dtype=np.int64)
@@ -37,6 +41,7 @@ def class_stats(proc: Path) -> pd.DataFrame:
 
 
 def plot_balance(stats: pd.DataFrame, out: Path):
+    """Guarda y muestra gráficas del desbalance de píxeles y de imágenes por clase."""
     fig, ax = plt.subplots(1, 2, figsize=(13, 4))
     tr = stats[stats.split == "train"]
     ax[0].bar(tr.clase, tr.pct_pixeles)
@@ -51,7 +56,10 @@ def plot_balance(stats: pd.DataFrame, out: Path):
 
 
 def class_weights(stats: pd.DataFrame, out: Path):
-    """ENet: w = 1 / ln(1.02 + frecuencia). Se usan en la loss en Fase 2."""
+    """Calcula pesos ENet a partir de las frecuencias de train y los guarda como JSON.
+
+    Devuelve un diccionario de pesos por clase para usar en la loss del modelo.
+    """
     tr = stats[stats.split == "train"].set_index("clase").loc[CLASSES]
     freq = (tr.pixeles / tr.pixeles.sum()).values
     w = 1.0 / np.log(1.02 + freq)
@@ -61,6 +69,7 @@ def class_weights(stats: pd.DataFrame, out: Path):
 
 
 def overlay(img: np.ndarray, mask: np.ndarray, alpha=0.5):
+    """Mezcla la máscara coloreada sobre la imagen sin modificar las entradas."""
     col = COLORS[np.clip(mask, 0, len(COLORS) - 1)]
     out = img.copy().astype(np.float32)
     m = mask > 0
@@ -69,7 +78,11 @@ def overlay(img: np.ndarray, mask: np.ndarray, alpha=0.5):
 
 
 def review_sheet(proc: Path, out: Path, seed=1):
-    """20 muestras: 3 por cada clase de daño (15) + 5 al azar. Devuelve lista de nombres."""
+    """Crea una hoja de 20 imágenes con máscaras superpuestas para revisión manual.
+
+    Selecciona hasta tres ejemplos por clase de daño y completa con ejemplos
+    aleatorios. Devuelve los nombres de las imágenes incluidas.
+    """
     rng = random.Random(seed)
     files = sorted((proc / "masks" / "train").glob("*.png"))
     has = {}
@@ -101,7 +114,11 @@ def review_sheet(proc: Path, out: Path, seed=1):
 
 
 def label_error_rate(veredictos: str):
-    """'OK OK parcial mal ...' (20 palabras) -> (n, mal, parcial, % error)."""
+    """Valida respuestas ``ok``, ``parcial`` o ``mal`` y estima el porcentaje de error.
+
+    Cada respuesta parcial cuenta como medio error. Devuelve cantidad revisada,
+    errores completos, parciales y porcentaje estimado.
+    """
     v = [x.strip().lower() for x in veredictos.split() if x.strip()]
     bad = [x for x in v if x not in {"ok", "parcial", "mal"}]
     if bad:
@@ -111,7 +128,11 @@ def label_error_rate(veredictos: str):
 
 
 def write_datasheet(path: Path, stats: pd.DataFrame, splits: pd.DataFrame, err, weights: dict):
-    """Genera docs/datasheet.md con números reales."""
+    """Escribe un datasheet Markdown con particiones, clases, pesos y revisión manual.
+
+    Usa los resultados calculados por las demás funciones de este módulo y
+    devuelve también el texto escrito.
+    """
     n, mal, par, pct = err
     ct = pd.crosstab(splits.source, splits.split)
     tr = stats[stats.split == "train"].set_index("clase")

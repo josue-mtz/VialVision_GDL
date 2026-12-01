@@ -2,7 +2,7 @@
 
 Sistema de visión por computadora que **detecta, clasifica y georreferencia daños en el pavimento** (baches, grietas, piel de cocodrilo y reductores de velocidad) a partir del video de un vehículo municipal, y los muestra en un mapa web.
 
-**Universidad de Guadalajara · CUGDL (Centro Universitario de Guadalajara)** · Proyecto final: sistema de visión por computadora completo · versión `v1.0-final`
+**Josué Uriel Martínez Ruíz (219872726) · Centro Universitario de Guadalajara (CUGDL), Universidad de Guadalajara** · Proyecto final: sistema de visión por computadora completo · versión `v1.0-final`
 
 ## 1. Problema y usuario
 - **Problema:** los baches y grietas dañan vehículos y causan accidentes; para repararlos hace falta saber **dónde están y de qué tipo**. Ese levantamiento suele depender de reportes ciudadanos e inspecciones manuales.
@@ -12,7 +12,7 @@ Sistema de visión por computadora que **detecta, clasifica y georreferencia da�
 ## 2. Integrantes
 | Nombre completo | Código | Escuela |
 |---|---|---|
-| Josué Uriel Martínez Ruíz | 219872726 | CUGDL, Universidad de Guadalajara |
+| Josué Uriel Martínez Ruíz | 219872726 | Centro Universitario de Guadalajara (CUGDL), Universidad de Guadalajara |
 
 ## 3. Conjunto de datos (resumen)
 - **IRD-Dataset** (Zenodo, DOI 10.5281/zenodo.21370736): 4,352 imágenes de **calles de Bagdad** con máscaras por píxel de 6 clases y tres fuentes de captura (Dash, Drone, Mobile). Se usa **1/4 (1,088 imágenes)** por límites de cómputo: 758 train / 165 val / 165 test.
@@ -48,7 +48,7 @@ Modelo final: DeepLabV3+ MobileNetV2 288×512. Métricas por clase (IoU), no exa
 Más: curvas de entrenamiento y early stopping (`docs/figuras/deeplabv3plus_288x512_curves.png`), matriz de confusión, `docs/analisis_errores.md` (errores agrupados por causa), `eval/auditoria_subgrupos.ipynb`, `eval/robustez.ipynb` (+ `docs/robustez_resultados.md`), `docs/interpretabilidad.md`, `MODEL_CARD.md`.
 
 ## 6. Instalar y reproducir (5 comandos)
-Requiere Python 3.11+ y GPU para entrenar (se usó Colab con T4; ver `notebooks/`). El IRD se descarga según `scripts/download_data.md`.
+Requiere Python 3.11 y GPU para entrenar (se usó Colab con T4; ver `notebooks/`). El IRD se descarga según `scripts/download_data.md`.
 `requirements.txt` configura el índice oficial de PyTorch para instalar sus ruedas CPU fijadas junto con las demás dependencias.
 ```bash
 git clone https://github.com/josue-mtz/VialVision_GDL.git && cd VialVision_GDL

@@ -29,12 +29,14 @@ from src.predict_samples import load_model  # noqa: E402
 
 
 def stats(ts_ms):
+    """Resume tiempos en milisegundos con media, percentiles y FPS equivalente."""
     a = np.array(ts_ms)
     return {"mean_ms": float(a.mean()), "p50_ms": float(np.percentile(a, 50)),
             "p95_ms": float(np.percentile(a, 95)), "fps": float(1000 / a.mean()), "n": len(a)}
 
 
 def bench_torch(model, h, w, device, half, warmup, iters):
+    """Mide el modelo PyTorch tras calentamiento, con sincronización si usa GPU."""
     m = copy.deepcopy(model).to(device).eval()
     x = torch.randn(1, 3, h, w, device=device)
     if half:
@@ -54,6 +56,7 @@ def bench_torch(model, h, w, device, half, warmup, iters):
 
 
 def bench_ort(sess, x, warmup, iters):
+    """Mide una sesión ONNX Runtime después del calentamiento."""
     name = sess.get_inputs()[0].name
     for _ in range(warmup):
         sess.run(None, {name: x})
@@ -66,6 +69,7 @@ def bench_ort(sess, x, warmup, iters):
 
 
 def export_onnx(model, dummy, path):
+    """Exporta el modelo con nombres estables de entrada/salida y opset 17."""
     kw = dict(input_names=["input"], output_names=["logits"], opset_version=17, do_constant_folding=True)
     try:
         torch.onnx.export(model, dummy, str(path), dynamo=False, **kw)   # torch >= 2.5: forzar exportador clásico
@@ -74,6 +78,7 @@ def export_onnx(model, dummy, path):
 
 
 def main():
+    """Exporta cada checkpoint, compara salidas PyTorch/ONNX y guarda benchmarks."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--names", nargs="+", required=True)
     ap.add_argument("--ckpt-root", required=True)

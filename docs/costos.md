@@ -10,7 +10,7 @@
 | Datos | **$0** | IRD-Dataset en Zenodo (descarga abierta; revisar su licencia antes de uso comercial) |
 | Software | **$0** | Python, PyTorch, ONNX Runtime, OpenCV, mapa propio en HTML: código abierto |
 | Almacenamiento | **$0** | Google Drive (cuenta de 400 GB ya existente) y GitHub gratuito |
-| Equipo de cómputo local | ya disponible | Laptop del autor (Intel Core i7-10610U, 32 GB) |
+| Equipo de cómputo local | ya disponible | Laptop personal (Intel Core i7-10610U, 32 GB) |
 | Tiempo de trabajo | no se monetiza | Es el principal costo real de un proyecto estudiantil; no se incluye en la comparación |
 
 ## 2. Costo de despliegue por vehículo (estimado)

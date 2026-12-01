@@ -17,8 +17,8 @@
  flecha/.style={-{Stealth[length=2.5mm]},thick,azul}}
 \title{VialVision GDL}
 \subtitle{Detección y georreferenciación de daño vial}
-\author{Josué Uriel Martínez Ruíz · 219872726}
-\institute{CUGDL, Universidad de Guadalajara}
+\author{Josué Uriel Martínez Ruíz (código 219872726)}
+\institute{Centro Universitario de Guadalajara (CUGDL), Universidad de Guadalajara}
 \titlegraphic{}
 \date{Diciembre 2026}
 \begin{document}
@@ -78,12 +78,12 @@
 \footnotesize\renewcommand{\arraystretch}{1.15}
 \begin{tabular}{@{}p{2.8cm}p{2.2cm}p{5.4cm}@{}}
 \toprule
-Decisión & Alternativa & Razón (con evidencia) \\ \midrule
+Decisión & Alternativa & Razón / evidencia \\ \midrule
 Segmentación & Cajas (YOLO) & El dataset trae máscaras; el área filtra falsos positivos \\
 DeepLabV3+ & U-Net & Misma calidad (0.586 vs 0.592) y $\sim$3$\times$ más rápido en CPU (4.4 FPS la U-Net) \\
 MobileNetV2 & ResNet & Debe correr en tiempo real en CPU \\
 288$\times$512 & 512$\times$512 & 512 sostenía 8.7 FPS; 288$\times$512 sostiene 13.0 (costo $-$0.038 mIoU) \\
-Pesos de clase $\le$10 + Dice & Sin recortar & Las grietas son raras; sin recortar es inestable \\
+Pesos de clase $\le$10 + Dice & Sin tope / sin Dice & Tope preventivo por desbalance ($\sim$0.3\%); no se midieron por separado los efectos del tope, Dice ni preentrenamiento \\
 ONNX Runtime & PyTorch & Sin dependencias pesadas; mismo argmax en 100\% \\
 \bottomrule
 \end{tabular}

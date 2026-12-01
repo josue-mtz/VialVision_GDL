@@ -7,7 +7,10 @@ IMAGENET_STD = (0.229, 0.224, 0.225)
 
 
 def get_train_transform(height=512, width=None):
-    """get_train_transform(512) -> 512x512 ; get_train_transform(288, 512) -> alto 288, ancho 512."""
+    """Redimensiona, aumenta y normaliza una muestra de entrenamiento.
+
+    Si no se entrega ``width``, usa el mismo valor para alto y ancho.
+    """
     width = width or height
     return A.Compose([
         A.Resize(height=height, width=width),
@@ -21,6 +24,7 @@ def get_train_transform(height=512, width=None):
 
 
 def get_val_transform(height=512, width=None):
+    """Redimensiona y normaliza validación/test sin aplicar aumentos aleatorios."""
     width = width or height
     return A.Compose([
         A.Resize(height=height, width=width),

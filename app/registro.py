@@ -29,6 +29,8 @@ FIELDS = ["id", "timestamp", "t_video_s", "lat", "lon", "gps_fuente", "clase", "
 
 @dataclass
 class _State:
+    """Contadores y medidas recientes de una clase durante su evento de detección."""
+
     hits: int = 0
     misses: int = 0
     active: bool = False
@@ -37,8 +39,11 @@ class _State:
 
 
 class Registrador:
+    """Convierte detecciones persistentes en registros CSV geolocalizados sin duplicados."""
+
     def __init__(self, csv_path, gps, persistencia=3, tolerancia=2, ausencia=5, dedup_m=15.0, dedup_s=20.0,
                  capturas=True, revisar=("reductor",), modelo="", fuente_video=""):
+        """Configura filtros, GPS y CSV; crea el archivo o continúa sus identificadores."""
         self.path = Path(csv_path)
         self.gps = gps
         self.persist, self.tol, self.absent = max(1, persistencia), max(0, tolerancia), max(1, ausencia)
@@ -94,6 +99,7 @@ class Registrador:
         return new
 
     def _registrar(self, name, st, t, img, frame_idx):
+        """Valida la ubicación, descarta duplicados y agrega el nuevo evento al CSV."""
         n = min(len(st.confs), self.persist)
         conf = sum(st.confs[-n:]) / n
         area = sum(st.areas[-n:]) / n

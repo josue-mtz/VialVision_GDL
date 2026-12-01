@@ -36,6 +36,7 @@ EXT = {".jpg", ".jpeg", ".jfif", ".png", ".bmp", ".webp"}   # .jfif es un JPEG n
 
 
 def collect(paths):
+    """Expande rutas de entrada: acepta archivos y el contenido inmediato de carpetas."""
     out = []
     for p in paths:
         p = Path(p)
@@ -47,6 +48,7 @@ def collect(paths):
 
 
 def load_model(ckpt_path, device):
+    """Reconstruye la arquitectura indicada por el checkpoint y devuelve su tamaño de entrada."""
     ck = torch.load(ckpt_path, map_location=device, weights_only=False)
     model = smp.create_model(ck["arch"], encoder_name=ck["encoder"], encoder_weights=None,
                              in_channels=3, classes=len(CLASSES))
@@ -56,7 +58,7 @@ def load_model(ckpt_path, device):
 
 @torch.no_grad()
 def predict(model, img, tf, device):
-    """img: HxWx3 uint8. Devuelve (clase por píxel HxW, confianza por píxel HxW)."""
+    """Predice clase y confianza por píxel para una imagen RGB ``uint8`` de forma H×W×3."""
     x = tf(image=img)["image"].unsqueeze(0).to(device)
     logits = model(x)
     logits = F.interpolate(logits, size=img.shape[:2], mode="bilinear", align_corners=False)
@@ -65,6 +67,7 @@ def predict(model, img, tf, device):
 
 
 def main():
+    """Carga el modelo, selecciona imágenes, genera comparaciones y guarda una figura."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--ckpt", required=True)
     ap.add_argument("--images", nargs="*", default=[])

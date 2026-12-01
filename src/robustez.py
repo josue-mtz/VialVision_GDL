@@ -32,31 +32,37 @@ IMG_EXT = {".jpg", ".jpeg", ".png", ".bmp"}
 
 # ------------------------------------------------------------------ perturbaciones (BGR uint8 -> BGR uint8)
 def brillo(img, f):
+    """Oscurece o aclara la imagen multiplicando la intensidad de cada píxel."""
     return np.clip(img.astype(np.float32) * f, 0, 255).astype(np.uint8)
 
 
 def niebla(img, a):
+    """Simula niebla mezclando la imagen con una capa gris según su intensidad."""
     gris = np.full_like(img, 200)
     return cv2.addWeighted(img, 1 - a, gris, a, 0)
 
 
 def ruido(img, sigma):
+    """Añade ruido gaussiano reproducible y mantiene los valores entre 0 y 255."""
     rng = np.random.default_rng(0)
     return np.clip(img.astype(np.float32) + rng.normal(0, sigma, img.shape), 0, 255).astype(np.uint8)
 
 
 def mov(img, k):
+    """Simula desenfoque de movimiento horizontal con un kernel de longitud ``k``."""
     ker = np.zeros((k, k), np.float32)
     ker[k // 2, :] = 1.0 / k
     return cv2.filter2D(img, -1, ker)
 
 
 def jpeg(img, q):
+    """Comprime y vuelve a decodificar la imagen con la calidad JPEG indicada."""
     ok, buf = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, q])
     return cv2.imdecode(buf, cv2.IMREAD_COLOR)
 
 
 def rot(img, grados, interp=cv2.INTER_LINEAR, borde=cv2.BORDER_REFLECT):
+    """Rota la imagen alrededor del centro sin cambiar sus dimensiones."""
     h, w = img.shape[:2]
     M = cv2.getRotationMatrix2D((w / 2, h / 2), grados, 1.0)
     return cv2.warpAffine(img, M, (w, h), flags=interp, borderMode=borde)
@@ -83,6 +89,7 @@ CONDICIONES = [
 
 
 def ious_from_cm(cm):
+    """Calcula IoU por clase y conteos de píxeles reales/predichos desde la matriz."""
     tp = np.diag(cm).astype(float)
     gt, pr = cm.sum(1), cm.sum(0)
     with np.errstate(divide="ignore", invalid="ignore"):
@@ -90,6 +97,7 @@ def ious_from_cm(cm):
 
 
 def pares(proc: Path, split: str):
+    """Encuentra pares imagen/máscara del split y falla si no hay ninguno."""
     imgs, masks = proc / "images" / split, proc / "masks" / split
     out = []
     for p in sorted(imgs.glob("*")):
@@ -103,6 +111,7 @@ def pares(proc: Path, split: str):
 
 
 def main():
+    """Aplica perturbaciones al split elegido y genera métricas, gráfica e informe."""
     ap = argparse.ArgumentParser(description="Robustez ante perturbaciones")
     ap.add_argument("--model", default=str(ROOT / "models" / "deeplabv3plus_288x512.onnx"))
     ap.add_argument("--proc", required=True, help="carpeta processed (images/<split>, masks/<split>)")

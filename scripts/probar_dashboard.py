@@ -26,11 +26,13 @@ res = []
 
 
 def check(nombre, ok, detalle=""):
+    """Guarda el resultado de una comprobación y lo imprime como PASS o FAIL."""
     res.append(bool(ok))
     print(f"[{'PASS' if ok else 'FAIL'}] {nombre}" + (f"  -> {detalle}" if not ok and detalle else ""))
 
 
 def http(url, data=None, headers=None, method=None):
+    """Envía una petición HTTP local y devuelve estado y cuerpo, incluso ante respuestas HTTP de error."""
     req = urllib.request.Request(url, data=data, headers=headers or {}, method=method)
     try:
         with urllib.request.urlopen(req, timeout=60) as r:
@@ -40,6 +42,7 @@ def http(url, data=None, headers=None, method=None):
 
 
 def jpeg_con_lineas():
+    """Crea un JPEG determinista con textura sintética para enviar al endpoint de cuadros."""
     rng = np.random.default_rng(1)
     base = np.full((360, 640, 3), 120, np.uint8)
     for _ in range(60):
@@ -49,6 +52,7 @@ def jpeg_con_lineas():
 
 
 def main():
+    """Levanta el dashboard en puertos temporales y verifica API, registro y manejo de errores."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default=str(ROOT / "models" / "deeplabv3plus_288x512.onnx"))
     a = ap.parse_args()

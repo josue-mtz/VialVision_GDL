@@ -34,12 +34,14 @@ from src.predict_samples import load_model  # noqa: E402
 
 
 def denorm(x):
+    """Revierte la normalización ImageNet para volver a mostrar una imagen legible."""
     m = torch.tensor(IMAGENET_MEAN).view(3, 1, 1)
     s = torch.tensor(IMAGENET_STD).view(3, 1, 1)
     return ((x.cpu() * s + m).clamp(0, 1) * 255).byte().permute(1, 2, 0).numpy()
 
 
 def ious_from_cm(cm):
+    """Obtiene IoU y conteos real/predicho para cada clase de una matriz de confusión."""
     tp = np.diag(cm).astype(float)
     gt, pr = cm.sum(1), cm.sum(0)
     with np.errstate(divide="ignore", invalid="ignore"):
@@ -47,6 +49,7 @@ def ious_from_cm(cm):
 
 
 def render(ds, model, device, stems, idx_of, out, titles):
+    """Guarda una galería por imagen con entrada, máscara real y predicción."""
     n = len(stems)
     cols = 6
     rows = -(-n // 2)
@@ -68,6 +71,7 @@ def render(ds, model, device, stems, idx_of, out, titles):
 
 
 def main():
+    """Evalúa un split, calcula errores por imagen/fuente y guarda galerías de casos."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--name", required=True)
     ap.add_argument("--ckpt", required=True)

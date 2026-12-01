@@ -1,7 +1,7 @@
 ---
 title: "Caso del sector — Mantenimiento vial municipal"
 ---
-Josué Uriel Martínez Ruíz (219872726) · CUGDL, Universidad de Guadalajara · Proyecto VialVision GDL
+Josué Uriel Martínez Ruíz (código 219872726) · Centro Universitario de Guadalajara (CUGDL), Universidad de Guadalajara · Proyecto VialVision GDL
 
 ## 1. Sector y problema
 **Sector:** servicios públicos municipales, en particular el **mantenimiento de la vía pública** (bacheo y rehabilitación de pavimento) en Guadalajara.

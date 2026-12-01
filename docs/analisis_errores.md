@@ -42,7 +42,7 @@ Los "5 tipos de error" de la rúbrica quedan cubiertos así: **sombra** (B1), **
 
 ### 4.1 Método
 Etiquetado manual **a nivel de imagen** (`docs/ood_etiquetas.csv`): qué hay en cada foto (`bache`, `grieta`, `reductor`, `ninguno`, o `alcantarilla` = objeto que NO es daño pero se parece). No hay máscaras, así que **no se calcula IoU**: se reporta si el modelo da una alarma válida (área ≥ 0.5 % de la imagen y confianza media ≥ 0.70).
-Un solo anotador (el autor); 31 fotos con daño, 15 sin daño y 5 con alcantarilla/rejilla.
+Un solo anotador; 31 fotos con daño, 15 sin daño y 5 con alcantarilla/rejilla.
 
 ### 4.2 Resultados (modelo final 288×512, umbral conf ≥ 0.70, área ≥ 0.5 %)
 
