@@ -3,7 +3,7 @@
 Autor: Josué Uriel Martínez Ruíz (código 219872726) · CUGDL, Universidad de Guadalajara
 
 ## IRD-Dataset (entrenamiento principal)
-- Fuente: Zenodo, DOI 10.5281/zenodo.21370736 (la licencia es la que declara el registro de Zenodo y se incluye en `LICENSE.txt` de la descarga; en este proyecto se usa solo con fines académicos y **no se redistribuyen las imágenes**: el repositorio contiene únicamente el manifiesto y las particiones)
+- Fuente: Zenodo, DOI [10.5281/zenodo.21370736](https://doi.org/10.5281/zenodo.21370736). Licencia: **Creative Commons Attribution 4.0 International (CC BY 4.0)**, según los metadatos de Zenodo y el `LICENSE.txt` del dataset. Requiere atribución a sus autores y enlazar la licencia; ver [texto de la licencia](https://creativecommons.org/licenses/by/4.0/). En este proyecto no se redistribuyen las imágenes; el repositorio contiene únicamente el manifiesto y las particiones.
 - **Dominio real:** calles de Bagdad, Irak (no México). Fuentes: Dashcam, Drone, Mobile.
   Es una limitación de dominio conocida; se mide en Fase 3 con fotos de Guadalajara (OOD).
 - Imágenes usadas: 1088 = 25% del dataset (submuestreo estratificado por fuente y has_mask, seed=42, por limitaciones de tiempo/cómputo; manifiesto oficial: 4,352; con máscara: 988;

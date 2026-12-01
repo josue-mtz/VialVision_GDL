@@ -10,6 +10,7 @@ fotos/
 eval/runs/
 eval/runs/
 eval/*.html
+eval/ood_*_hoja.png
 *.mp4
 
 # Python

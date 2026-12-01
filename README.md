@@ -63,6 +63,7 @@ Semilla fija (42) en particiones y entrenamiento. Para solo usar la demo no hace
 pip install -r requirements-app.txt          # solo numpy, OpenCV y ONNX Runtime (sin GPU, sin PyTorch)
 python app/run.py --source mi_video.mp4 --registrar        # o --source 0 para cámara, o una carpeta de fotos
 ```
+Las versiones fijadas para la demo (NumPy 2.4.4 y ONNX Runtime 1.32.0) requieren Python 3.11 o posterior.
 En pantalla: máscaras por clase, etiqueta con confianza, FPS y latencia en vivo. Teclas: `q` salir, `p`/espacio pausa, `+`/`-` umbral de confianza, `,` y `.` velocidad del video, `m` máscaras, `a` ver también las de baja confianza, `s` captura. Casos límite probados: `python scripts/probar_casos_limite.py`.
 
 **Dashboard con rastreo en vivo:**

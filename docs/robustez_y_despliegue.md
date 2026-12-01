@@ -27,7 +27,7 @@ Decisiones: ONNX da 1.2–1.9× en CPU sin perder calidad; bajar la resolución 
 | Cámara inexistente / desconectada | prueba manual en laptop | Mensaje claro; reintenta ~10 s y cierra (`--reconnect-seconds`) |
 | Umbrales extremos (conf 0 y 1.0), sin detecciones, confianza baja | mismo script | Sin errores; sin detección solo se muestra el video |
 | Modelo ausente | mismo script | Mensaje «No encuentro el modelo» |
-| GPS: ruta simulada, archivo CSV/GPX, NMEA serial, Windows, navegador, respaldo fijo | `scripts/probar_fase5.py` (32) y `scripts/probar_dashboard.py` (17) | Todas pasan |
+| GPS: ruta simulada, archivo CSV/GPX, NMEA serial, Windows, navegador, respaldo fijo | `scripts/probar_fase5.py` (32) y `scripts/probar_dashboard.py` (18) | Todas pasan |
 | Señal GPS perdida | mismo script | Cambia al respaldo y lo declara en `gps_fuente` |
 | Dashboard: cuadro corrupto, sin rastreo activo, latitud inválida, sin modelo | `scripts/probar_dashboard.py` | Respuesta de error controlada; no se cae el servidor |
 | **No probado** | — | GPS USB con receptor real; rastreo con cámara y GPS reales en movimiento; lluvia nocturna, parabrisas sucio, vibración; otro hardware |

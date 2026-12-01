@@ -133,7 +133,7 @@ def main():
     ap.add_argument("--patch", type=int, default=48)
     ap.add_argument("--stride", type=int, default=24)
     ap.add_argument("--max-clases", type=int, default=2, help="clases de daño a explicar por imagen")
-    ap.add_argument("--min-area", type=float, default=0.5, help="% mínimo del área para explicar una clase")
+    ap.add_argument("--min-area", type=float, default=0.5, help="%% mínimo del área para explicar una clase")
     ap.add_argument("--out-dir", default=str(ROOT / "eval"))
     ap.add_argument("--docs-dir", default=str(ROOT / "docs"))
     a = ap.parse_args()
