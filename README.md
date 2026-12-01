@@ -48,7 +48,7 @@ Modelo final: DeepLabV3+ MobileNetV2 288×512. Métricas por clase (IoU), no exa
 Más: curvas de entrenamiento y early stopping (`docs/figuras/deeplabv3plus_288x512_curves.png`), matriz de confusión, `docs/analisis_errores.md` (errores agrupados por causa), `eval/auditoria_subgrupos.ipynb`, `eval/robustez.ipynb` (+ `docs/robustez_resultados.md`), `docs/interpretabilidad.md`, `MODEL_CARD.md`.
 
 ## 6. Instalar y reproducir (5 comandos)
-Requiere Python 3.10+ y GPU para entrenar (se usó Colab con T4; ver `notebooks/`). El IRD se descarga según `scripts/download_data.md`.
+Requiere Python 3.11+ y GPU para entrenar (se usó Colab con T4; ver `notebooks/`). El IRD se descarga según `scripts/download_data.md`.
 ```bash
 git clone https://github.com/josue-mtz/VialVision_GDL.git && cd VialVision_GDL
 pip install -r requirements.txt
