@@ -25,3 +25,8 @@ venv/
 # Fase 2
 checkpoints/
 eval/smoke_*
+
+# Fase 5: salidas de ejecución (pueden contener fotos de la vía pública)
+registros/
+capturas/
+*.avi

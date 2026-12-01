@@ -40,6 +40,8 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from app.detector import CLASSES, COLORS_BGR, Detector, draw, to_bgr3  # noqa: E402
+from app.gps import DEFAULT_LAT, DEFAULT_LON, build_gps  # noqa: E402
+from app.registro import Registrador  # noqa: E402
 
 try:                                         # consola de Windows (cp1252): nunca fallar por un carácter
     sys.stdout.reconfigure(errors="replace")
@@ -427,6 +429,20 @@ def parse():
     ap.add_argument("--hardware", default="", help='texto para documentar el equipo, p.ej. "Intel Core i7-10610U, 32 GB, Windows 11"')
     ap.add_argument("--stats", default=None, help="ruta del JSON de estadísticas (por defecto solo en --benchmark)")
     ap.add_argument("--show-all", action="store_true", help="dibujar también clases bajo el umbral (marcadas '(baja)')")
+    g = ap.add_argument_group("Fase 5: ubicación y registro")
+    g.add_argument("--registrar", action="store_true", help="guarda en CSV cada detección válida con su ubicación")
+    g.add_argument("--registro", default=str(ROOT / "registros" / "detecciones.csv"), help="CSV de salida (las capturas van a registros/capturas/)")
+    g.add_argument("--gps", default="sim", help="sim | fijo | archivo:RUTA.gpx/.csv | serial:COM3[@9600]")
+    g.add_argument("--gps-respaldo", default="fijo", help="si el GPS no responde: fijo | sim")
+    g.add_argument("--ruta", default=str(ROOT / "data" / "ruta_demo_gdl.csv"), help="ruta para --gps sim")
+    g.add_argument("--velocidad", type=float, default=25.0, help="km/h de la ruta simulada")
+    g.add_argument("--lat", type=float, default=DEFAULT_LAT, help="latitud de respaldo")
+    g.add_argument("--lon", type=float, default=DEFAULT_LON, help="longitud de respaldo")
+    g.add_argument("--persistencia", type=int, default=3, help="cuadros inferidos seguidos que debe aparecer la clase para registrarla")
+    g.add_argument("--dedup-m", type=float, default=15.0, help="no repetir la misma clase a menos de N metros...")
+    g.add_argument("--dedup-s", type=float, default=20.0, help="...dentro de N segundos")
+    g.add_argument("--revisar", default="reductor", help="clases que se marcan para revisión humana (separadas por coma)")
+    g.add_argument("--sin-capturas", action="store_true", help="no guardar la captura del cuadro de cada registro")
     return ap.parse_args()
 
 
@@ -459,6 +475,16 @@ def main():
     log(f"Modelo: {a.model} ({det.w}x{det.h}) | fuente: {a.source} ({src.kind}) | conf>={a.conf:.2f} area>={a.min_area}%")
     log(f"Hardware: {hw['descripcion']} | {hw['cpu']} | {hw['nucleos_logicos']} hilos lógicos")
 
+    # ---- ubicación + registro (la demo nunca depende de la señal: hay coordenadas de respaldo)
+    gps_mgr, reg = None, None
+    if a.registrar:
+        gps_mgr = build_gps(a.gps, a.ruta, a.velocidad, a.gps_respaldo, a.lat, a.lon, log=log)
+        reg = Registrador(a.registro, gps_mgr, persistencia=a.persistencia, dedup_m=a.dedup_m, dedup_s=a.dedup_s,
+                          capturas=not a.sin_capturas, revisar=a.revisar.split(","),
+                          modelo=Path(a.model).name, fuente_video=str(a.source))
+        log(f"Registro ACTIVO -> {a.registro} | GPS: {a.gps} (respaldo: {a.gps_respaldo}) | persistencia {a.persistencia} cuadros | "
+            f"revisión humana: {a.revisar}")
+
     # ---- ventana (si no hay pantalla, seguimos sin ventana)
     show = not a.no_display
     if show:
@@ -486,6 +512,10 @@ def main():
     t_prev = None
     end_reason = "usuario"
     shot_n = 0
+    frame_idx = 0
+    t_start = time.time()
+    flash_text, flash_until = "", 0.0
+    vfps = src.fps if 1 < src.fps < 120 else (15.0 if src.kind in ("file", "url") else 1.0)
 
     try:
         while True:
@@ -516,6 +546,7 @@ def main():
 
             t0 = time.perf_counter()
             frame = payload
+            frame_idx += 1
             if res_new is not None:
                 last_res = res_new
             res = last_res
@@ -534,7 +565,21 @@ def main():
             fps = len(fps_win) / sum(fps_win) if fps_win else 0.0
             valid = res.valid if res else []
             names = ", ".join(f"{d.name} {d.conf * 100:.0f}%" for d in valid)
+            fx = None
+            if reg is not None:
+                t_vid = (time.time() - t_start) if src.kind in ("camera", "url") else frame_idx / vfps
+                fx = gps_mgr.fix(t_vid)
+                if res_new is not None:                                # solo cuadros realmente inferidos
+                    for rec in reg.update(t_vid, valid, out, frame_idx):
+                        flash_text = f"REGISTRADO #{rec['id']}: {rec['clase']} {rec['confianza'] * 100:.0f}%" + (" (revisar)" if rec["revisar"] else "")
+                        flash_until = time.time() + 2.0
+                        log(f"  + {flash_text} | {rec['lat']:.5f},{rec['lon']:.5f} ({rec['gps_fuente']})")
             out = hud(out, fps, lat_ms, infer_ms, det, hw_text, n_valid=len(valid), names=names)
+            if reg is not None:
+                put(out, f"REGISTRO ON | GPS {fx.fuente} {fx.lat:.5f},{fx.lon:.5f} | registros: {reg.n_registros}",
+                    (8, out.shape[0] - 28), (120, 220, 255), 0.5)
+                if time.time() < flash_until:
+                    put(out, flash_text, (8, 100), (80, 255, 160), 0.7, 2)
             last_frame = out
             stats.add(lat_ms, infer_ms, bool(valid))
 
@@ -598,6 +643,8 @@ def main():
         wk.join(timeout=3)                    # que ORT termine el cuadro en curso antes de salir
         rd.join(timeout=2)
         src.close()
+        if gps_mgr is not None:
+            gps_mgr.close()
         if writer is not None:
             writer.release()
         if show:
@@ -609,6 +656,10 @@ def main():
         entrada=f"{det.w}x{det.h}", conf=det.conf, area_min_pct=det.min_area, stride=a.stride,
         ancho_display=a.display_width, con_ventana=show, hardware=hw,
         cuadros_omitidos_por_dano=src.skipped,
+        registro=(dict(archivo=a.registro, registros=reg.n_registros, por_clase=reg.por_clase,
+                       duplicados_descartados=reg.n_duplicados, gps=a.gps, gps_respaldo=a.gps_respaldo,
+                       veces_que_se_uso_respaldo=gps_mgr.used_fallback, persistencia=a.persistencia)
+                  if reg is not None else None),
     ))
     log("\n=== Resumen ===")
     log(f"Fin: {end_reason} | cuadros: {summary['frames_procesados']} (medidos {summary['frames_medidos']}, "
@@ -619,6 +670,8 @@ def main():
         log(f"Meta (>=10 FPS o <=100 ms): sin datos suficientes (se descartan los primeros {WARMUP} cuadros; usa un video más largo).")
     else:
         log(f"Meta (>=10 FPS o <=100 ms): {'CUMPLE' if summary['cumple_10fps'] else 'NO CUMPLE'}")
+    if reg is not None:
+        log(f"Registros nuevos: {reg.n_registros} {reg.por_clase} (duplicados descartados: {reg.n_duplicados}) -> {a.registro}")
     if end_reason in ("video_corrupto", "camara_desconectada", "senal_perdida", "sin_cuadros") or end_reason.startswith("error"):
         log(f"AVISO: la fuente terminó por '{end_reason}'. Revisa el archivo/cámara.")
     path = a.stats or (str(ROOT / "eval" / "fase4_rendimiento_benchmark.json") if a.benchmark else None)

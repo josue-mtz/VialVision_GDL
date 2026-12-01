@@ -42,3 +42,19 @@ augmentation, y reportar IoU por clase (nunca solo accuracy).
 ## CONCORNET2023 (solo prueba fuera de distribución, no entrena)
 - Dataset mexicano (U. Michoacana), 790 imágenes, corrosión en concreto; formato YOLO bbox.
 - Limitación: no tiene baches ni las mismas clases; sirve para robustez de textura.
+
+## Conjunto fuera de distribución: fotos de Guadalajara (añadido en Fase 3)
+- **Qué es:** 51 fotos tomadas por el autor en calles de Guadalajara (`docs/ood_etiquetas.csv`): 31 con daño (19 con bache, 7 con reductor, 5 con grieta), 15 sin daño y 5 con alcantarilla/rejilla (distractor).
+- **Etiquetado:** a nivel de imagen (¿qué clase de daño aparece?), por una sola persona; **sin máscaras**, por eso solo sirve para medir aciertos y falsas alarmas, no IoU.
+- **Uso:** exclusivamente evaluación; nunca entra al entrenamiento ni a la elección de hiperparámetros.
+- **Privacidad:** las fotos originales **no** se publican en el repo (carpeta `mis_fotos/` ignorada). Antes de compartirlas, revisar que no aparezcan rostros ni placas legibles. Nota: estuvieron brevemente versionadas en el historial de git del repositorio público; si contienen personas o placas, reescribir el historial o hacer el repositorio privado.
+- **Limitación:** 51 fotos es una muestra pequeña; los porcentajes tienen mucha incertidumbre (p. ej. 8/31 ≈ 26 %, intervalo amplio).
+
+## Nota de versión (modelo final)
+El modelo final usa entrada de **288×512** (no 512×512). Las imágenes y máscaras del IRD se redimensionan a ese tamaño en entrenamiento; las métricas del test se calculan a esa resolución (máscaras reducidas con vecino más cercano). Sin cambios en los splits.
+
+## Mantenimiento y limitaciones del dataset
+- Origen: Bagdad (Irak). Pavimento, señalización, vehículos y entorno difieren de Guadalajara (cambio de dominio documentado en `MODEL_CARD.md`).
+- Error de etiquetas estimado: 20 %; un solo anotador revisó la muestra.
+- Se usa 1/4 del dataset por cómputo.
+- Licencia: revisar la del IRD-Dataset en Zenodo antes de uso comercial. Cita: DOI 10.5281/zenodo.21370736.
