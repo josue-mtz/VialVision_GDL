@@ -13,7 +13,9 @@
 | Sin `--registrar` | mismo script | No crea archivos |
 | CSV de registros ausente en el dashboard | mismo script | Mensaje claro, código 2 |
 | **GPS serial con receptor real** | **no probado** (no se tuvo receptor) | Solo con tramas NMEA simuladas |
-| **Mapa interactivo Folium** | **no se pudo renderizar en el entorno de desarrollo**; se prueba en la laptop | Por eso siempre se genera también `mapa_estatico.png` |
+| Dashboard en vivo (servidor + navegador) | `scripts/probar_dashboard.py` y prueba con Chromium con cámara y GPS simulados | Registra con `gps_fuente = navegador` |
+| **Rastreo en vivo con cámara y GPS reales en movimiento** | **no probado** | El GPS del navegador en una laptop usa Wi-Fi: precisión de decenas de metros o peor |
+| Mapa base sin internet | `--sin-internet` y `mapa_estatico.png` | Los mapas base (OpenStreetMap/Esri) necesitan red |
 | Lluvia, noche, parabrisas sucio, vibración | no probado | Riesgo abierto |
 
 ## 2. Robustez del modelo (datos distintos a los de entrenamiento)
@@ -35,7 +37,7 @@ Cadena de respaldo, en orden: GPS configurado (`--gps serial:COM3`, `archivo:rut
 1. **Hardware:** laptop o mini-PC con CPU equivalente, cámara USB en el parabrisas, receptor GPS USB (ver `docs/costos.md`).
 2. **Instalación:** `pip install -r requirements-app.txt`; copiar `models/deeplabv3plus_288x512.onnx`.
 3. **Operación:** `python app/run.py --source 0 --registrar --gps serial:COM3 --registro registros/AAAA-MM-DD.csv`.
-4. **Revisión:** al terminar el recorrido, `python dashboard/mapa.py --csv registros/AAAA-MM-DD.csv`; una persona confirma cada punto (obligatorio para `reductor`) antes de enviar cuadrillas.
+4. **Revisión:** al terminar el recorrido, abrir `python dashboard/servidor.py --csv registros/AAAA-MM-DD.csv` (o `python dashboard/mapa.py --csv ...`); una persona confirma cada punto (obligatorio para `reductor`) antes de enviar cuadrillas.
 5. **Calibración local previa (necesaria):** grabar un recorrido en Guadalajara, etiquetar 20–30 imágenes con máscara y afinar el modelo antes de usar los datos para decisiones.
 6. **Monitoreo:** revisar cada mes la tasa de puntos confirmados vs. descartados por la persona; si baja de lo aceptable, reentrenar. Guardar la versión del modelo (columna `modelo` del CSV).
 7. **Privacidad y retención:** `--sin-capturas` si no se necesitan fotos; si se guardan, conservarlas solo el tiempo de revisión (propuesta: ≤ 30 días), con acceso restringido y sin identificar personas ni placas (ver `docs/informe_etico.pdf`).

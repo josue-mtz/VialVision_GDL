@@ -16,7 +16,8 @@ Video/cámara → hilo lector → hilo de inferencia (redimensiona a 288×512, n
 | `app/run.py` | hilos, ventana, HUD, banderas |
 | `app/gps.py` | proveedores de ubicación y cadena de respaldo |
 | `app/registro.py` | eventos, deduplicación, CSV, capturas |
-| `dashboard/mapa.py` | mapa Folium y respaldo estático |
+| `dashboard/mapa.py` | mapa HTML de solo lectura (sin Folium) y respaldo estático |
+| `dashboard/servidor.py` + `web/index.html` | dashboard en vivo: el navegador manda cámara y GPS, el servidor corre el mismo detector y registrador |
 
 ## 3. Decisiones técnicas y por qué
 | Decisión | Alternativa | Razón con evidencia |
@@ -57,7 +58,7 @@ Video/cámara → hilo lector → hilo de inferencia (redimensiona a 288×512, n
 
 **¿Y si no hay GPS (interiores)?** Cadena de respaldo: GPS → ruta simulada o archivo → ubicación fija; cada fila declara su `gps_fuente`. La demo usa una ruta simulada (aproximada, en línea recta, no ajustada a calles).
 
-**¿Qué no probaste?** GPS serial real, lluvia/noche, otro hardware, adoquín, y el mapa Folium interactivo no se pudo renderizar en el entorno de desarrollo (el PNG estático es el respaldo; se verifica en la laptop).
+**¿Qué no probaste?** GPS serial real, lluvia/noche, otro hardware, adoquín, y el rastreo en vivo del navegador con una cámara y un GPS reales en movimiento (se probó con una cámara y una ubicación simuladas); el PNG estático es el respaldo del mapa.
 
 **¿Cómo se evita duplicar un bache?** El evento necesita 3 cuadros inferidos con la clase, tolera 2 fallos, termina tras 5 ausencias, y descarta misma clase a menos de 15 m y 20 s.
 
@@ -68,7 +69,7 @@ Video/cámara → hilo lector → hilo de inferencia (redimensiona a 288×512, n
 ## 6. Demostración en vivo (guion de 3 comandos)
 ```
 python app/run.py --source video.mp4 --registrar --gps sim
-python dashboard/mapa.py
-# abrir registros/mapa.html y registros/detecciones.csv
+python dashboard/servidor.py     # mapa en vivo; botón «Iniciar rastreo en vivo»
+# o, sin servidor: python dashboard/mapa.py  y abrir registros/mapa.html
 ```
-Plan B: video de respaldo (`docs/guion_video_respaldo.md`) y `mapa_estatico.png`.
+Plan B: `mapa_estatico.png` y `registros/detecciones.csv` ya generados.

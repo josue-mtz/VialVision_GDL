@@ -1,0 +1,3 @@
+Pon aquí tu icono con el nombre:  favicon.png   (también sirve favicon.ico o favicon.svg)
+Se usa como icono de la pestaña y en el espacio "LOGO" de la barra VialVision del dashboard.
+Recomendado: cuadrado, 128x128 px o más.

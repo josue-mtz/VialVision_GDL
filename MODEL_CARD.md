@@ -80,6 +80,6 @@ Ver `docs/informe_etico.pdf`: privacidad de las capturas (personas y placas), ri
 ```
 pip install -r requirements-app.txt
 python app/run.py --source video.mp4 --registrar          # detección + registro con ubicación
-python dashboard/mapa.py                                   # mapa y resumen
+python dashboard/servidor.py                               # mapa en vivo (o: python dashboard/mapa.py)
 ```
 Pruebas: `python scripts/probar_casos_limite.py` y `python scripts/probar_fase5.py`.

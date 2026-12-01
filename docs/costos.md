@@ -8,7 +8,7 @@
 |---|---|---|
 | Cómputo de entrenamiento | **$0** | Google Colab gratuito con GPU T4 (cuota limitada; se rotó entre cuentas). Cada entrenamiento ≈ 10–25 min |
 | Datos | **$0** | IRD-Dataset en Zenodo (descarga abierta; revisar su licencia antes de uso comercial) |
-| Software | **$0** | Python, PyTorch, ONNX Runtime, OpenCV, Folium: código abierto |
+| Software | **$0** | Python, PyTorch, ONNX Runtime, OpenCV, mapa propio en HTML: código abierto |
 | Almacenamiento | **$0** | Google Drive (cuenta de 400 GB ya existente) y GitHub gratuito |
 | Equipo de cómputo local | ya disponible | Laptop del autor (Intel Core i7-10610U, 32 GB) |
 | Tiempo de trabajo | [COMPLETAR: horas del autor] | Principal costo real de un proyecto estudiantil |

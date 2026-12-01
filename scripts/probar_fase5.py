@@ -187,8 +187,8 @@ def pruebas_integracion(tmp, model):
     p = subprocess.run([sys.executable, str(ROOT / "dashboard" / "mapa.py"), "--csv", str(csvp), "--sin-internet"],
                        capture_output=True, text=True, timeout=120)
     out = p.stdout + p.stderr
-    check("dashboard: genera PNG y resumen (el HTML requiere folium)",
-          p.returncode == 0 and (csvp.parent / "mapa_estatico.png").exists() and (csvp.parent / "resumen_dashboard.json").exists()
+    check("dashboard: genera PNG, resumen y mapa.html",
+          p.returncode == 0 and (csvp.parent / "mapa_estatico.png").exists() and (csvp.parent / "mapa.html").exists() and (csvp.parent / "resumen_dashboard.json").exists()
           and "Traceback" not in out, out[-300:])
     p = subprocess.run([sys.executable, str(ROOT / "dashboard" / "mapa.py"), "--csv", str(tmp / "nada.csv")], capture_output=True, text=True)
     check("dashboard: CSV inexistente -> mensaje claro", p.returncode == 2 and "Traceback" not in (p.stdout + p.stderr))

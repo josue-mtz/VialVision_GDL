@@ -6,9 +6,9 @@ Dashboard austero (Fase 5): mapa con los daños registrados + resumen por tipo.
     python dashboard/mapa.py --csv otro.csv --out mapa.html
     python dashboard/mapa.py --sin-internet                    # sin mapa base (la demo no depende de la red)
 
-Genera: mapa.html (Folium, con capas por tipo, ventana emergente con captura y panel de resumen),
-mapa_estatico.png (siempre, sin internet) y resumen_dashboard.json. Si Folium no está instalado
-(pip install folium) igualmente deja el PNG y el resumen.
+Genera: mapa.html (página autónoma, solo lectura: mapa, panel plegable, resumen, lista, quitar/restaurar y descarga de CSV),
+mapa_estatico.png (siempre, sin internet) y resumen_dashboard.json. No necesita Folium.
+Para rastrear en vivo (cámara + GPS del navegador) usa:  python dashboard/servidor.py
 Los puntos con revisar=1 (por defecto `reductor`) se dibujan con borde punteado: requieren confirmación humana.
 """
 from __future__ import annotations
@@ -17,12 +17,14 @@ import argparse
 import html
 import json
 import os
+import shutil
 import sys
 from pathlib import Path
 
 import pandas as pd
 
-ROOT = Path(__file__).resolve().parents[1]
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
 COLORS = {"grieta_longitudinal": "#ff0000", "grieta_transversal": "#ffa500", "piel_cocodrilo": "#e6c200",
           "bache": "#0078ff", "reductor": "#b400ff"}
 CLASS_ORDER = list(COLORS)
@@ -66,160 +68,28 @@ def resumen(df: pd.DataFrame) -> dict:
     return out
 
 
-def panel_html(res: dict, sin_internet: bool) -> str:
-    total = max(res["total"], 1)
-    rows = ""
-    for c, v in res["por_clase"].items():
-        w = 100 * v["n"] / total
-        rows += (f'<tr><td><span style="display:inline-block;width:11px;height:11px;background:{COLORS.get(c, "#666")};'
-                 f'border-radius:50%;margin-right:6px"></span>{html.escape(c)}</td><td style="text-align:right">{v["n"]}</td>'
-                 f'<td style="text-align:right">{(v["conf_media"] or 0) * 100:.0f}%</td></tr>'
-                 f'<tr><td colspan="3"><div style="height:4px;background:#e5e5e5"><div style="height:4px;width:{w:.0f}%;'
-                 f'background:{COLORS.get(c, "#666")}"></div></div></td></tr>')
-    fuentes = ", ".join(f"{k}: {v}" for k, v in res["por_fuente_gps"].items()) or "—"
-    aviso = ""
-    if any(k != "gps" for k in res["por_fuente_gps"]):
-        aviso = ('<div style="margin-top:6px;color:#8a4b00">Hay puntos con ubicación simulada o de respaldo: '
-                 'no son posiciones reales de calle.</div>')
-    if res["por_revisar"]:
-        aviso += (f'<div style="margin-top:4px;color:#555">{res["por_revisar"]} punto(s) con borde punteado: '
-                  f'requieren revisión humana.</div>')
-    nota = '<div style="color:#555">Sin mapa base (modo sin internet).</div>' if sin_internet else ""
-    return (f'<div style="position:fixed;top:10px;right:10px;z-index:9999;background:#fff;padding:10px 12px;'
-            f'border:1px solid #bbb;border-radius:6px;font:12px/1.35 Arial,sans-serif;min-width:230px;'
-            f'box-shadow:0 1px 4px rgba(0,0,0,.25)"><b style="font-size:13px">VialVision GDL — daños registrados</b>{nota}<div id="vv-resumen">'
-            f'<div style="margin:4px 0">Total: <b>{res["total"]}</b></div>'
-            f'<table style="width:100%;border-collapse:collapse"><tr style="color:#666"><td>Tipo</td>'
-            f'<td style="text-align:right">N</td><td style="text-align:right">Conf. media</td></tr>{rows}</table>'
-            f'<div style="margin-top:6px;color:#555">Ubicación: {html.escape(fuentes)}</div>{aviso}</div>{BOTONES}</div>')
-
-
-BOTONES = (
-    '<div id="vv-botones" style="margin-top:8px;display:flex;gap:4px;flex-wrap:wrap">'
-    '<button type="button" onclick="vvQuitarTodos()" style="cursor:pointer">Quitar todos</button>'
-    '<button type="button" onclick="vvRestaurar()" style="cursor:pointer">Restaurar</button>'
-    '<button type="button" onclick="vvDescargar()" style="cursor:pointer">Descargar CSV</button></div>'
-    '<div id="vv-quitados" style="margin-top:4px;color:#8a4b00"></div>')
-
-JS = r"""
-<script>
-var VV = __DATA__, VVCOL = __COLORS__, VVQ = {};
-function vvEsc(t){return String(t).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
-function vvGet(n){return window[n];}
-function vvQuitar(id){
-  var it = VV.items.filter(function(x){return x.id===id;})[0]; if(!it||VVQ[id]) return;
-  var mk = vvGet(it.mk); if(mk){ try{ mk.closePopup(); }catch(e){} mk.remove(); }
-  VVQ[id] = true; vvPanel();
-}
-function vvQuitarTodos(){ VV.items.forEach(function(it){ vvQuitar(it.id); }); }
-function vvRestaurar(){
-  VV.items.forEach(function(it){ if(VVQ[it.id]){ var mk=vvGet(it.mk), g=vvGet(it.grp); if(mk&&g) mk.addTo(g); } });
-  VVQ = {}; vvPanel();
-}
-function vvPanel(){
-  var vis = VV.items.filter(function(x){return !VVQ[x.id];}), por = {}, fu = {}, rev = 0;
-  vis.forEach(function(x){
-    var p = por[x.clase] || (por[x.clase] = {n:0, c:0}); p.n++; p.c += x.conf;
-    fu[x.fuente] = (fu[x.fuente]||0) + 1; if(x.revisar) rev++;
-  });
-  var h = '<div style="margin:4px 0">Total: <b>'+vis.length+'</b></div><table style="width:100%;border-collapse:collapse">'
-        + '<tr style="color:#666"><td>Tipo</td><td style="text-align:right">N</td><td style="text-align:right">Conf. media</td></tr>';
-  Object.keys(por).forEach(function(c){
-    var col = VVCOL[c]||'#666', w = 100*por[c].n/Math.max(vis.length,1);
-    h += '<tr><td><span style="display:inline-block;width:11px;height:11px;background:'+col+';border-radius:50%;margin-right:6px"></span>'+vvEsc(c)
-      + '</td><td style="text-align:right">'+por[c].n+'</td><td style="text-align:right">'+Math.round(100*por[c].c/por[c].n)+'%</td></tr>'
-      + '<tr><td colspan="3"><div style="height:4px;background:#e5e5e5"><div style="height:4px;width:'+Math.round(w)+'%;background:'+col+'"></div></div></td></tr>';
-  });
-  h += '</table><div style="margin-top:6px;color:#555">Ubicación: '+(Object.keys(fu).map(function(k){return vvEsc(k)+': '+fu[k];}).join(', ')||'—')+'</div>';
-  if(Object.keys(fu).some(function(k){return k!=='gps' && k!=='windows';}))
-    h += '<div style="margin-top:6px;color:#8a4b00">Hay puntos con ubicación simulada o de respaldo: no son posiciones reales de calle.</div>';
-  if(rev) h += '<div style="margin-top:4px;color:#555">'+rev+' punto(s) con borde punteado: requieren revisión humana.</div>';
-  document.getElementById('vv-resumen').innerHTML = h;
-  var nq = VV.items.length - vis.length;
-  document.getElementById('vv-quitados').textContent = nq ? (nq+' registro(s) quitado(s) del mapa (el CSV original no se modifica).') : '';
-}
-function vvDescargar(){
-  function q(v){ v = (v===null||v===undefined)?'':String(v); return (v.indexOf('"')>=0||v.indexOf(',')>=0||v.indexOf('\n')>=0||v.indexOf('\r')>=0) ? '"'+v.split('"').join('""')+'"' : v; }
-  var lines = [VV.fields.map(q).join(',')];
-  VV.rows.forEach(function(r, i){ if(!VVQ[VV.items[i].id]) lines.push(r.map(q).join(',')); });
-  var blob = new Blob(['﻿'+lines.join('\r\n')+'\r\n'], {type:'text/csv;charset=utf-8'});
-  var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'detecciones_depurado.csv';
-  document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 500);
-}
-</script>
-"""
-
-
-
-def popup_html(r, csv_dir: Path, out_dir: Path, rid=None) -> str:
-    def g(k, default=""):
-        v = r.get(k, default)
-        return default if pd.isna(v) else v
-    s = (f'<b>{html.escape(str(r["clase"]))}</b><br>confianza {float(g("confianza", 0)) * 100:.0f}% · '
-         f'área {float(g("area_pct", 0)):.2f}%<br>{html.escape(str(g("timestamp")))}<br>'
-         f'ubicación: {html.escape(str(g("gps_fuente")))} ({r["lat"]:.5f}, {r["lon"]:.5f})')
-    if int(g("revisar", 0)):
-        s += '<br><b style="color:#b45f00">Requiere revisión humana</b>'
-    cap = str(g("captura"))
-    if cap:
-        p = csv_dir / cap
-        if p.exists():
-            rel = os.path.relpath(p, out_dir).replace("\\", "/")
-            s += f'<br><img src="{html.escape(rel)}" width="240">'
-    if rid is not None:
-        s += (f'<br><button type="button" onclick="vvQuitar({int(rid)})" style="margin-top:6px;padding:3px 8px;'
-              f'cursor:pointer">Quitar este registro</button>')
-    return s
-
-
-def build_folium(df, res, out_html: Path, csv_dir: Path, sin_internet: bool):
-    import folium
-    if len(df):
-        center = (float(df.lat.mean()), float(df.lon.mean()))
-    else:
-        center = CENTER
-    m = folium.Map(location=center, zoom_start=16 if len(df) == 1 else 15,
-                   tiles=None, control_scale=True)
-    if not sin_internet:
-        # Mapas base gratuitos y sin clave de API (Esri World Street/Imagery). OSM bloquea páginas abiertas desde
-        # archivo local (403) y CARTO ahora exige clave, por eso no se usan.
-        esri = "https://server.arcgisonline.com/ArcGIS/rest/services/{}/MapServer/tile/{{z}}/{{y}}/{{x}}"
-        folium.TileLayer(esri.format("World_Street_Map"), name="Calles (Esri)", attr="Tiles © Esri",
-                         max_zoom=19, show=True).add_to(m)
-        folium.TileLayer(esri.format("World_Imagery"), name="Satélite (Esri)", attr="Tiles © Esri, Maxar, Earthstar Geographics",
-                         max_zoom=19, show=False).add_to(m)
-    if sin_internet:
-        m.get_root().header.add_child(folium.Element("<style>.leaflet-container{background:#f2f2f2}</style>"))
-    groups = {}
-    for c in sorted(df.clase.unique(), key=lambda k: CLASS_ORDER.index(k) if k in CLASS_ORDER else 99):
-        groups[c] = folium.FeatureGroup(name=c, show=True).add_to(m)
-    items, rows = [], []
-    for i, (_, r) in enumerate(df.iterrows()):
-        rid = int(r["id"]) if "id" in df.columns and pd.notna(r["id"]) else i + 1
-        col = COLORS.get(r["clase"], "#666666")
-        rev = int(r["revisar"]) == 1
-        mk = folium.CircleMarker(
-            location=[float(r["lat"]), float(r["lon"])], radius=8, color="#222222" if not rev else col,
-            weight=1.5 if not rev else 3, dash_array="4" if rev else None, fill=True, fill_color=col,
-            fill_opacity=0.85 if not rev else 0.35,
-            popup=folium.Popup(popup_html(r, csv_dir, out_html.parent, rid), max_width=280),
-            tooltip=f'{r["clase"]} {float(r.get("confianza", 0)) * 100:.0f}%',
-        ).add_to(groups[r["clase"]])
-        conf = float(r["confianza"]) if "confianza" in df.columns and pd.notna(r["confianza"]) else 0.0
-        fuente = str(r["gps_fuente"]) if "gps_fuente" in df.columns and pd.notna(r["gps_fuente"]) else "?"
-        items.append({"id": rid, "clase": str(r["clase"]), "conf": conf, "revisar": int(rev), "fuente": fuente,
-                      "mk": mk.get_name(), "grp": groups[r["clase"]].get_name()})
-        rows.append(["" if pd.isna(v) else (v.item() if hasattr(v, "item") else v) for v in r.tolist()])
-    if len(df) > 1:
-        la0, lo0, la1, lo1 = res["bbox"]
-        if (la1 - la0) > 1e-5 or (lo1 - lo0) > 1e-5:
-            m.fit_bounds([[la0, lo0], [la1, lo1]], padding=(40, 40))
-    folium.LayerControl(collapsed=False).add_to(m)
-    m.get_root().html.add_child(folium.Element(panel_html(res, sin_internet)))
-    data = json.dumps({"items": items, "fields": [str(c) for c in df.columns], "rows": rows}, ensure_ascii=False).replace("</", "<\\/")
-    m.get_root().html.add_child(folium.Element(JS.replace("__DATA__", data).replace("__COLORS__", json.dumps(COLORS))))
+def build_html(df, out_html: Path, csv_dir: Path, sin_internet: bool):
+    """Página autónoma (sin Folium ni CDN): mapa propio + panel. Solo lectura: el rastreo en vivo requiere servidor.py."""
+    rows = []
+    for _, r in df.iterrows():
+        d = {k: ("" if pd.isna(v) else (v.item() if hasattr(v, "item") else v)) for k, v in r.items()}
+        cap = str(d.get("captura", "") or "")
+        if cap and (csv_dir / cap).exists():
+            d["captura"] = os.path.relpath(csv_dir / cap, out_html.parent).replace("\\", "/")
+        elif cap:
+            d["captura"] = ""
+        rows.append(d)
+    boot = json.dumps({"mode": "static", "rows": rows, "sinMapa": bool(sin_internet)}, ensure_ascii=False).replace("</", "<\\/")
+    page = (HERE / "web" / "index.html").read_text(encoding="utf-8").replace("/*VV_BOOT*/", "window.VV_BOOT=" + boot + ";")
     out_html.parent.mkdir(parents=True, exist_ok=True)
-    m.save(str(out_html))
+    out_html.write_text(page, encoding="utf-8")
+    assets = HERE / "assets"
+    if assets.is_dir():
+        dst = out_html.parent / "assets"
+        dst.mkdir(exist_ok=True)
+        for f in assets.iterdir():
+            if f.is_file() and f.suffix.lower() in (".png", ".ico", ".svg", ".jpg", ".jpeg", ".webp"):
+                shutil.copy2(f, dst / f.name)
 
 
 def static_png(df, res, path: Path):
@@ -286,10 +156,8 @@ def main():
     except Exception as e:
         print(f"aviso: no se pudo crear el PNG ({e})")
     try:
-        build_folium(df, res, out_html, csv_path.parent, a.sin_internet)
-        print(f"Mapa interactivo: {out_html}  (ábrelo en el navegador)")
-    except ImportError:
-        print("aviso: falta Folium. Instálalo con `pip install folium` para el mapa interactivo (el PNG ya quedó).")
+        build_html(df, out_html, csv_path.parent, a.sin_internet)
+        print(f"Mapa interactivo: {out_html}  (ábrelo en el navegador; para rastrear en vivo usa python dashboard/servidor.py)")
     except Exception as e:
         print(f"aviso: no se pudo crear el mapa interactivo ({type(e).__name__}: {e}). El PNG ya quedó.")
     return 0

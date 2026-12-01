@@ -36,16 +36,19 @@ Prueba automática de casos límite: `python scripts/probar_casos_limite.py`.
 
 ## Registro con ubicación y dashboard (Fase 5)
 ```
-pip install folium                                  # (y pyserial solo si usas un GPS por USB)
+# (pyserial solo si usas un GPS por USB: pip install pyserial)
 python app/run.py --source mi_video.mp4 --registrar --gps sim          # registra detecciones válidas
 python dashboard/mapa.py                                               # genera registros/mapa.html + mapa_estatico.png
+python dashboard/servidor.py                                           # dashboard EN VIVO: http://localhost:8765
 ```
 - **Detección válida:** confianza media ≥ 0.70 y área ≥ 0.5 % (`--conf`, `--min-area`); además debe persistir 3 cuadros inferidos y no repetirse (misma clase a < 15 m y < 20 s).
 - **Ubicación (`--gps`):** `sim` (ruta de demostración, aproximada), `archivo:ruta.gpx|csv`, `windows` (ubicación del propio Windows, gratis, sin clave), `serial:COM3[@9600]` (GPS USB, NMEA) o `fijo`. Si falla, cae a una ubicación de respaldo; el CSV dice cuál se usó (`gps_fuente`). La demo nunca depende de señal en interiores.
 - **Salida:** `registros/detecciones.csv` con `id, timestamp, t_video_s, lat, lon, gps_fuente, clase, confianza, area_pct, revisar, cuadro, captura, modelo, fuente_video` y capturas en `registros/capturas/` (`--sin-capturas` para no guardarlas).
-- **Dashboard:** mapa Folium por clase con resumen; botón «Quitar este registro» en cada punto, «Quitar todos», «Restaurar» y «Descargar CSV» (depurado, sin los quitados; el CSV original no cambia); `--excluir 3,7` omite ids desde la línea de comandos; `--sin-internet` omite el mapa base; siempre se genera una imagen estática de respaldo.
-- Pruebas: `python scripts/probar_fase5.py` (32 verificaciones, sin cámara).
-- Video de respaldo: ver `docs/guion_video_respaldo.md`. Enlace: _[pegar enlace de Drive]_
+- **Dashboard (`dashboard/servidor.py`):** solo se ve el mapa; la barra «VialVision» (con flecha) despliega el panel con resumen por tipo, lista de registros y botones. **Iniciar rastreo en vivo** pide permiso de cámara y GPS al navegador y registra lo que detecte (mismo modelo, filtro de confianza, persistencia y deduplicación que la app; guarda en `registros/detecciones.csv` con `gps_fuente = navegador`). Solo escucha en `127.0.0.1`. Cámara y GPS del navegador exigen abrirlo por `http://localhost` (por eso hay servidor).
+- **Mapa de solo lectura (`dashboard/mapa.py`):** genera `registros/mapa.html` (mismo diseño, sin rastreo) + `mapa_estatico.png` de respaldo; `--excluir 3,7` omite ids; `--sin-internet` omite el mapa base. Sin Folium ni CDN.
+- **Quitar / restaurar / descargar:** «Quitar este registro» (en cada punto o en la lista), «Quitar todos», «Restaurar» y «Descargar CSV» (baja solo los que no quitaste; el CSV original no cambia).
+- **Favicon y logo:** `dashboard/favicon.png` se usa en la pestaña del navegador y en el espacio «LOGO» de la barra.
+- Pruebas: `python scripts/probar_fase5.py` (32 verificaciones, sin cámara) y `python scripts/probar_dashboard.py` (servidor y rastreo en vivo con cuadros simulados).
 
 ## Resultados (modelo final: DeepLabV3+ MobileNetV2, 288×512)
 | Medida | Valor |
