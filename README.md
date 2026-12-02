@@ -1,6 +1,6 @@
 # VialVision GDL
 
-Sistema de visión por computadora que **detecta, clasifica y georreferencia daños en el pavimento** (baches, grietas, piel de cocodrilo y reductores de velocidad) a partir del video de un vehículo municipal, y los muestra en un mapa web.
+Sistema de visión por computadora que **detecta, clasifica y georreferencia daños en el pavimento** (baches, grietas, piel de cocodrilo y reductores de velocidad) a partir del video de un vehículo municipal y los muestra en un mapa web.
 
 **Josué Uriel Martínez Ruíz (219872726) · Centro Universitario de Guadalajara (CUGDL), Universidad de Guadalajara** · Proyecto final: sistema de visión por computadora completo · versión `v1.0-final`
 
