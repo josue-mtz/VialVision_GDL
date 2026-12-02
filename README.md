@@ -78,7 +78,7 @@ Solo se ve el mapa; la barra «VialVision» despliega el panel (resumen por tipo
 **Pruebas automáticas:** `python scripts/probar_fase5.py` (32), `python scripts/probar_dashboard.py` (17) y `python scripts/probar_casos_limite.py` (11).
 
 ## 8. Video de respaldo
-Enlace: _(pendiente de agregar)_
+Enlace: [Descargar archivo](https://drive.google.com/file/d/1lzh1Bi4z-gtMpz8ykXz389fsixRQ7AF1/view?usp=sharing)
 
 ## 9. Limitaciones
 - **Cambio de dominio:** entrenado con calles de Bagdad; en 51 fotos de Guadalajara detecta 8 de 31 daños y marca 4 de 5 alcantarillas como `reductor`. Subir el umbral de confianza no lo corrige.
@@ -89,7 +89,7 @@ Enlace: _(pendiente de agregar)_
 - Es una prueba de concepto: requiere **revisión humana** y datos locales antes de operar. Ética y privacidad: `docs/informe_etico.pdf`.
 
 ## 10. Uso de IA generativa y créditos
-- **IA generativa:** se usó **Claude (Anthropic)** como asistente para agilizar y depurar código (`src/`, `app/`, `dashboard/`, `scripts/`, cuadernos), cotejar métricas y como juez y una guía durante el proyecto, pero las decisiones del proyecto (6 clases, 1/4 del dataset, MobileNetV2, pesos de clase, qué modelo dejar) son mias, como tambien el diseño tambien quien ejecutó los entrenamientos y mediciones en Colab y en su laptop; los resultados reportados salen de esas corridas y de las pruebas automáticas del repositorio, que se registraron y en los diferente documentaciòn realizada.
+- **IA generativa:** usé **Claude (Anthropic)** como asistente para agilizar y depurar código (`src/`, `app/`, `dashboard/`, `scripts/`, cuadernos), cotejar métricas y como juez y guía durante el proyecto. Las decisiones (6 clases, 1/4 del dataset, MobileNetV2, pesos de clase, modelo final) y el diseño son míos, y yo ejecuté los entrenamientos y mediciones en Colab y en mi laptop, los resultados salen de esas ejecuciones y de las pruebas automáticas del repositorio.
 - **Trabajos relacionados y atribución:**
 Existen sistemas similares de detección de daño vial, como los de ciudades como Chicago, RoadBotics y Street Bump (Boston) y el trabajo de Maeda et al. (2018) con celulares. Este proyecto no copia código de ninguno: usa el IRD-Dataset (CC BY 4.0, DOI 10.5281/zenodo.21370736) con un modelo entrenado por mí y se diferencia en el registro con GPS y el dashboard en vivo.
 - **Datos:** IRD-Dataset (Zenodo, DOI 10.5281/zenodo.21370736); CONCORNET2023 (corrosión en concreto, mexicano) se consideró y se descartó como conjunto de entrenamiento: no tiene estas clases.
